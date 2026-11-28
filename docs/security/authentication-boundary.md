@@ -20,7 +20,7 @@ Configure both or leave both unset outside production. The verified token must c
 - Signature, issuer, audience, expiry/not-before validation and JWKS refresh are delegated to the vetted OIDC library; the application does not parse JWTs manually.
 - The selected identity provider and its access-token claim contract have not yet been integration-tested. Before production, test invalid signatures, wrong issuer/audience, expiry, not-before, unknown/rotated signing keys, missing tenant claim, provider outage and revocation semantics.
 - A tenant ID claim is an identity attribute, not sufficient authorization. Migration 0003 adds tenant-scoped roles, permissions and membership status under forced RLS. `PostgresAuthorizer` evaluates active membership grants; mutation code must additionally call `TenantTx.RequirePermission` inside the same transaction as the mutation to avoid authorization/revocation races.
-- The PostgreSQL tenant repository and authorization schema are foundational primitives. Customer/business routes are not yet enabled, and no end-to-end ERP production readiness is claimed.
+- The API exposes authenticated identity and tenant-scoped customer operations backed by the PostgreSQL authorization layer. This is a foundation, not a complete ERP authorization or production-readiness claim.
 - Keep the listener private until identity-provider tests, database grants/RLS tests, authorization, TLS ingress, and operational controls are reviewed.
 
 ## Deployment verification
@@ -31,3 +31,19 @@ Configure both or leave both unset outside production. The verified token must c
 4. Exercise key rotation and provider outage in staging before exposure.
 5. Keep the runtime database role non-superuser and without `BYPASSRLS`; test tenant isolation under that role.
 6. Require green GitHub Actions for the exact head commit before merging.
+
+
+## Interactive login and registration status
+
+The API verifies OIDC access tokens; it does not issue credentials. The current React workspace does not yet implement an interactive sign-in, sign-out, or OIDC callback flow. There is no local username/password registration endpoint and no public self-service tenant-registration endpoint.
+
+Before enabling interactive login:
+
+1. Select and register the authoritative OIDC provider application for ARIMA.
+2. Configure the exact issuer, API audience, allowed callback and post-logout URLs, and the provider's access-token claim contract.
+3. Implement Authorization Code with PKCE in the browser client; do not embed a client secret in the SPA.
+4. Validate that the provider issues ARIMA-audience access tokens containing the required subject and tenant identity claims.
+5. Provision tenant membership and roles through the trusted operator workflow. Account sign-up must not let a browser choose its tenant, role or permissions.
+6. Verify callback, refresh/expiry, logout, wrong-audience, wrong-issuer, signing-key rotation and cross-tenant denial before exposing the UI.
+
+The provider has not been selected, so issuer, audience, client registration and callback URLs are intentionally not fabricated. Keep protected routes fail-closed until this integration is completed.
