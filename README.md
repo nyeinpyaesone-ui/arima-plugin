@@ -29,6 +29,14 @@ Compose starts PostgreSQL, applies migrations 0001–0003 once using a migration
 For local Go checks, run `go mod download`, `go mod verify`, `make check`, and `go run ./cmd/erp-api`. Without a configured OIDC provider, customer routes remain inaccessible (fail closed). Provision a real development tenant membership for the exact OIDC subject before testing customer access.
 
 
+## Reproducible development workspace
+
+Open the repository in VS Code and choose **Dev Containers: Reopen in Container**, or open it in GitHub Codespaces. The workspace provisions Go 1.26, Node.js 22, Docker/Compose, GitHub CLI and PostgreSQL client tooling. See [the Dev Container guide](.devcontainer/README.md).
+
+The workspace bootstrap verifies Go modules and installs the committed web lockfile; it does not start services or create production credentials. Start local PostgreSQL and the API with `make dev-up`, then run the frontend with `npm --prefix web run dev -- --host 0.0.0.0`. Validate the complete workspace with `make devcontainer-check`.
+
+GitHub Actions validates the Dev Container on pull requests and publishes a multi-architecture prebuilt workspace image to GHCR only from trusted pushes to `main`. This is a development image, separate from the minimal production API/worker image.
+
 ## API routes
 
 | Method | Path | Required permission | Purpose |
