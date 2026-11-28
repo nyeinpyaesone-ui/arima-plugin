@@ -42,6 +42,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Authenticate to GHCR for trusted main builds
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Build, verify and publish the prebuilt workspace
         uses: devcontainers/ci@v0.3.1900000450
         with:
