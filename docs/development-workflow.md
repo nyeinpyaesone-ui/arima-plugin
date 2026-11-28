@@ -39,7 +39,7 @@ The application does not load dotenv files itself. Compose reads the root `.env`
 
 ## GitHub Environment configuration
 
-The **Environment Setup Preflight** workflow runs only from trusted `main`. For `staging` and `production`, configure the non-secret variables `ARIMA_OIDC_ISSUER` and `ARIMA_OIDC_AUDIENCE` so the preflight can check their presence and HTTPS issuer syntax.
+The **Environment Configuration Preflight** workflow runs only from trusted `main` and checks the staging deployment-control keys without printing their values. The OIDC issuer/audience and all application runtime credentials belong in the hosting provider's runtime configuration, not GitHub Actions variables.
 
 For the **staging** GitHub Environment, configure only the deployment-control values:
 - Secret `STAGING_DEPLOY_HOOK_URL`.
@@ -79,6 +79,24 @@ Do not call ARIMA production-ready until these gates are evidenced by successful
 The canonical editor workspace is defined by .devcontainer/devcontainer.json and its Dockerfile. It is separate from the production runtime image and includes:
 
 - Go 1.26 on the pinned Microsoft Debian Bookworm image.
+- Node.js 22/npm for the React/Vite application.
+- Docker CLI, Buildx and Compose for the existing Compose development stack.
+- GitHub CLI, PostgreSQL client, jq, curl and ShellCheck.
+
+Open the repository in VS Code and select **Dev Containers: Reopen in Container**, or create a GitHub Codespace. The post-create step runs go mod download/verify and npm ci against web/package-lock.json. It deliberately does not start databases, API processes or the outbox worker automatically.
+
+Use make dev-up to start PostgreSQL, migrations and the API. Run the web development server with npm --prefix web run dev -- --host 0.0.0.0. The worker remains opt-in and requires a real HTTPS receiver configured in the ignored local .env. Run make devcontainer-check for toolchain, Go, web and Compose validation.
+
+The Dev Container Image workflow builds and tests AMD64 and ARM64 variants for pull requests without publishing. Trusted pushes to main publish the prebuilt development image to GHCR using the built-in GITHUB_TOKEN. No PAT or manually copied Docker credential is required for that workflow. Package visibility and Codespaces access remain GitHub package settings; this repository work does not change them.
+
+The Docker-outside-of-Docker feature exposes the host Docker daemon to the workspace. Treat the workspace as trusted developer tooling, not as a sandbox for untrusted repositories or code. Do not place production secrets in the container configuration, image build context or workspace environment.
+
+
+## Dev Container and Codespaces workspace
+
+The canonical editor workspace is defined by .devcontainer/devcontainer.json and its Dockerfile. It is separate from the production runtime image and includes:
+
+- Go 1.26 on the pinned Microsoft Debian Bookworm development image.
 - Node.js 22/npm for the React/Vite application.
 - Docker CLI, Buildx and Compose for the existing Compose development stack.
 - GitHub CLI, PostgreSQL client, jq, curl and ShellCheck.
