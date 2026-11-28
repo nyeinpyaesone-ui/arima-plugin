@@ -9,12 +9,6 @@ on:
       - "go.sum"
       - "web/package.json"
       - "web/package-lock.json"
-      - "Makefile"
-      - "compose.yaml"
-      - "compose.worker.yaml"
-      - "configs/*.env.example"
-      - "scripts/**"
-      - ".github/workflows/ci.yml"
       - ".github/workflows/devcontainer-image.yml"
   push:
     branches: [main]
@@ -24,6 +18,12 @@ on:
       - "go.sum"
       - "web/package.json"
       - "web/package-lock.json"
+      - "Makefile"
+      - "compose.yaml"
+      - "compose.worker.yaml"
+      - "configs/*.env.example"
+      - "scripts/**"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/devcontainer-image.yml"
   workflow_dispatch:
 
