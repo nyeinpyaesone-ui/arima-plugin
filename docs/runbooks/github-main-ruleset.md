@@ -1,10 +1,10 @@
 # Protect the canonical ARIMA main branch
 
-## Observed configuration
+## Last recorded configuration snapshot
 
-Ruleset ID: `27686739` (name: `default`, active).
+Ruleset ID: `27686739` (name: `default`, active) was recorded in an earlier repository audit. Re-read the live ruleset before applying any change; the connected integration cannot currently verify or modify rulesets.
 
-The live ruleset currently targets `refs/heads/default`, not `refs/heads/main`. Its only rule is a required-deployments rule referencing two stale environment names:
+The recorded snapshot targeted `refs/heads/default`, not `refs/heads/main`, and contained a required-deployments rule referencing two stale environment names:
 
 - `chore/production-config-baseline - arima PR #1`
 - `development`
@@ -13,7 +13,7 @@ This ruleset therefore does not provide the intended PR and CI protection for `m
 
 ## Required check contexts
 
-Verified on PR #23 head `f6b368c0f36c236f479b772377419c06c8bc6a22`:
+Required check contexts must be verified against the current PR head at review time. Do not reuse a historical commit SHA:
 
 | Check context | GitHub Actions workflow |
 |---|---|
@@ -21,7 +21,7 @@ Verified on PR #23 head `f6b368c0f36c236f479b772377419c06c8bc6a22`:
 | `verify-web` | Web CI |
 | `Build container without publishing` | Container Image |
 
-Web CI is configured in this PR to run for every push/PR to main, rather than using path filters. That is required because a path-filtered workflow can leave a required check in a skipped/pending state when a PR does not touch `web/**`.
+Web CI intentionally runs for every push/PR to `main`, without path filters. This keeps the required `verify-web` check present for PRs that do not modify `web/**`.
 
 Do not require the GitLab validation context until GitLab account verification is complete and the canonical-SHA pipeline passes. Do not require deployment environments as a substitute for CI checks.
 
@@ -33,7 +33,8 @@ First re-read the live ruleset and check contexts:
 
 ```bash
 gh api repos/nyeinpyaesone-ui/arima/rulesets/27686739
-gh api repos/nyeinpyaesone-ui/arima/commits/f6b368c0f36c236f479b772377419c06c8bc6a22/check-runs \
+HEAD_SHA="$(gh pr view 23 --repo nyeinpyaesone-ui/arima --json headRefOid --jq .headRefOid)"
+gh api "repos/nyeinpyaesone-ui/arima/commits/${HEAD_SHA}/check-runs" \
   --jq '.check_runs[] | [.name, .conclusion, (.app.id|tostring)] | @tsv'
 ```
 
