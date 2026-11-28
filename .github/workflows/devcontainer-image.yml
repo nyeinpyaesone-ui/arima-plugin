@@ -9,6 +9,12 @@ on:
       - "go.sum"
       - "web/package.json"
       - "web/package-lock.json"
+      - "Makefile"
+      - "compose.yaml"
+      - "compose.worker.yaml"
+      - "configs/*.env.example"
+      - "scripts/**"
+      - ".github/workflows/ci.yml"
       - ".github/workflows/devcontainer-image.yml"
   push:
     branches: [main]
@@ -49,6 +55,9 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable ARM64 emulation for the multi-platform build
+        uses: docker/setup-qemu-action@v3
 
       - name: Build, verify and publish the prebuilt workspace
         uses: devcontainers/ci@v0.3.1900000450
