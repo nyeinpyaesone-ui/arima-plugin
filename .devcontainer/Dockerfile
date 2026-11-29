@@ -8,10 +8,11 @@ RUN apt-get update \
       ca-certificates curl jq postgresql-client shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
-# Keep the Go module and build caches in image-owned, vscode-writable paths.
-# Do not mount Docker named volumes over these paths: fresh local volumes may
-# be initialized as root and mask this image-layer ownership.
-RUN mkdir -p /go/pkg/mod /home/vscode/.cache/go-build \
-    && chown -R vscode:vscode /go/pkg/mod /home/vscode/.cache/go-build
+# Keep Go's module and build caches under the remote user's home directory.
+# Dev Containers may update vscode's UID to match the host workspace; paths
+# outside the home directory can retain the image's original numeric ownership.
+ENV GOPATH=/home/vscode/go
+RUN mkdir -p /home/vscode/go/pkg/mod /home/vscode/.cache/go-build \
+    && chown -R vscode:vscode /home/vscode/go /home/vscode/.cache/go-build
 
 USER vscode
