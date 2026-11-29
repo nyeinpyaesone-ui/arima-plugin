@@ -3,6 +3,14 @@
 **Status:** Proposed engineering standard; implementation status must be evidenced independently.  
 **Scope:** Go modular-monolith ERP core, PostgreSQL persistence, separate outbox worker, React/Vite web client, OIDC identity, OpenAPI/Protobuf contracts, and policy-controlled AI integrations.
 
+## Normative language
+
+- **MUST / MUST NOT** identifies a mandatory security, data-integrity, compatibility or release invariant. A deviation requires an explicit, approved ADR and compensating controls; a PR description alone is insufficient.
+- **SHOULD / SHOULD NOT** identifies the default engineering practice. A deviation is acceptable only when its rationale, trade-offs and verification are documented in the relevant PR or ADR.
+- **MAY** identifies an optional technique that is appropriate only when the stated capability or workload exists.
+- **CONDITIONAL** requirements apply only when the named feature, infrastructure or operational responsibility is present. They do not imply that the capability is currently implemented.
+- Where a requirement is conditional, its trigger and required evidence must be stated. If a rule conflicts with a higher-priority security, tenant-isolation or data-integrity invariant, the higher-priority invariant governs.
+
 ## 1. Governing principles
 
 1. Correctness, tenant isolation, auditability and recoverability precede throughput optimizations.
