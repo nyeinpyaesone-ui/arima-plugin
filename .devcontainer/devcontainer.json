@@ -1,0 +1,34 @@
+{
+  "name": "ARIMA Go and React workspace",
+  "build": {"dockerfile": "Dockerfile", "context": "."},
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {"version": "22"},
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": true,
+      "installDockerBuildx": true,
+      "installDockerCompose": true
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteUser": "vscode",
+  "updateRemoteUserUID": true,
+  "init": true,
+  "forwardPorts": [5173, 5432, 8080, 8081],
+  "portsAttributes": {
+    "5173": {"label": "ARIMA web development server", "onAutoForward": "notify"},
+    "5432": {"label": "Local PostgreSQL", "onAutoForward": "silent"},
+    "8080": {"label": "ARIMA API", "onAutoForward": "notify"},
+    "8081": {"label": "Private local outbox health", "onAutoForward": "silent"}
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": ["golang.go", "ms-azuretools.vscode-docker", "redhat.vscode-yaml", "github.vscode-github-actions"],
+      "settings": {
+        "editor.formatOnSave": true,
+        "go.toolsManagement.autoUpdate": false,
+        "[go]": {"editor.defaultFormatter": "golang.go"}
+      }
+    }
+  }
+}
