@@ -8,4 +8,9 @@ RUN apt-get update \
       ca-certificates curl jq postgresql-client shellcheck \
     && rm -rf /var/lib/apt/lists/*
 
+# Named volumes are initialized from these image paths on first use. Set
+# ownership before the mounts are attached so vscode can write both caches.
+RUN mkdir -p /go/pkg/mod /home/vscode/.cache/go-build \
+    && chown -R vscode:vscode /go/pkg/mod /home/vscode/.cache/go-build
+
 USER vscode
