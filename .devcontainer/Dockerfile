@@ -11,7 +11,10 @@ RUN apt-get update \
 # Keep Go's module and build caches under the remote user's home directory.
 # Dev Containers may update vscode's UID to match the host workspace; paths
 # outside the home directory can retain the image's original numeric ownership.
-ENV GOPATH=/home/vscode/go
+# Explicitly select the module's minimum toolchain because this pinned base image
+# can lag behind Go patch releases. The Go command downloads and verifies it.
+ENV GOPATH=/home/vscode/go \
+    GOTOOLCHAIN=go1.26.11+auto
 RUN mkdir -p /home/vscode/go/pkg/mod /home/vscode/.cache/go-build \
     && chown -R vscode:vscode /home/vscode/go /home/vscode/.cache/go-build
 
