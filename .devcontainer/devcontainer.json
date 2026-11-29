@@ -20,10 +20,6 @@
     "8080": {"label": "ARIMA API", "onAutoForward": "notify"},
     "8081": {"label": "Private local outbox health", "onAutoForward": "silent"}
   },
-  "mounts": [
-    "source=arima-go-modules-v2,target=/go/pkg/mod,type=volume",
-    "source=arima-go-build,target=/home/vscode/.cache/go-build,type=volume"
-  ],
   "postCreateCommand": "bash .devcontainer/post-create.sh",
   "customizations": {
     "vscode": {
