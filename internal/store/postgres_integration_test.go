@@ -156,6 +156,17 @@ ORDER BY t.id`, "user-a")
 	if err := authorizer.Authorize(ctx, auth.Principal{Subject: "user-a", TenantID: tenantB}, "customer.read"); !errors.Is(err, auth.ErrPermissionDenied) {
 		t.Fatalf("suspended membership must be denied: %v", err)
 	}
+
+	// An active membership must still be denied when the organization itself is suspended.
+	_, err = db.ExecContext(ctx, `
+INSERT INTO tenant_role_permissions (tenant_id, role_key, permission)
+VALUES ($1::uuid, 'operator', 'customer.read') ON CONFLICT DO NOTHING;
+UPDATE tenant_memberships SET status = 'active' WHERE tenant_id = $1::uuid AND subject = 'user-a';
+UPDATE tenants SET status = 'suspended' WHERE id = $1::uuid;`, tenantB)
+	if err != nil { t.Fatalf("suspend organization fixture: %v", err) }
+	if err := authorizer.Authorize(ctx, auth.Principal{Subject: "user-a", TenantID: tenantB}, "customer.read"); !errors.Is(err, auth.ErrPermissionDenied) {
+		t.Fatalf("suspended organization must be denied despite active membership: %v", err)
+	}
 	if err := authorizer.Authorize(ctx, auth.Principal{Subject: "unknown-user", TenantID: tenantA}, "customer.read"); !errors.Is(err, auth.ErrPermissionDenied) {
 		t.Fatalf("unknown tenant member must be denied: %v", err)
 	}
