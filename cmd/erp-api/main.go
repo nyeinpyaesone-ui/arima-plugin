@@ -102,7 +102,8 @@ func main() {
 			log.Fatal("browser OIDC requires issuer, client ID, client secret, redirect URL, runtime DB and restricted provisioning DB")
 		}
 		authCtx, authCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		browserAuth, err = auth.NewBrowserAuth(authCtx, db, issuer, clientID, clientSecret, redirectURL, production)
+		secureCookies := !strings.EqualFold(strings.TrimSpace(os.Getenv("ARIMA_ENV")), "development")
+		browserAuth, err = auth.NewBrowserAuth(authCtx, db, issuer, clientID, clientSecret, redirectURL, secureCookies)
 		authCancel()
 		if err != nil {
 			log.Fatalf("initialize browser OIDC: %v", err)
