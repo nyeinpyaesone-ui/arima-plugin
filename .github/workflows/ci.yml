@@ -92,6 +92,12 @@ jobs:
           test "$restricted_roles" = "t"
           worker_business_access="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT has_table_privilege('arima_outbox','tenant_records','SELECT')")"
           test "$worker_business_access" = "f"
+          api_membership_write="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT has_table_privilege('arima_api','tenant_memberships','INSERT')")"
+          test "$api_membership_write" = "f"
+          provisioner_business_access="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT has_table_privilege('arima_provisioner','tenant_records','SELECT') OR has_table_privilege('arima_provisioner','tenant_records','INSERT')")"
+          test "$provisioner_business_access" = "f"
+          signup_rls="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'public.tenant_signup_requests'::regclass")"
+          test "$signup_rls" = "t"
       - name: Lint GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.7 .github/workflows/*.yml
       - name: Verify module integrity and pinned graph
