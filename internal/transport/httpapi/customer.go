@@ -29,10 +29,20 @@ type createCustomerRequest struct {
 }
 
 func registerCustomerRoutes(mux *http.ServeMux, verifier auth.TokenVerifier, service *customer.Service) {
+	registerCustomerRoutesWithMiddleware(mux, service,
+		func(next http.Handler) http.Handler { return auth.RequireBearer(verifier, next) },
+		func(next http.Handler) http.Handler { return next })
+}
+
+func registerCustomerRoutesWithMiddleware(mux *http.ServeMux, service *customer.Service, authenticate, protectMutation func(http.Handler) http.Handler) {
 	h := &customerHandler{service: service}
-	mux.Handle("POST /api/v1/customers", auth.RequireBearer(verifier, http.HandlerFunc(h.create)))
-	mux.Handle("GET /api/v1/customers", auth.RequireBearer(verifier, http.HandlerFunc(h.list)))
-	mux.Handle("GET /api/v1/customers/{externalID}", auth.RequireBearer(verifier, http.HandlerFunc(h.get)))
+	mux.Handle("POST /api/v1/customers", authenticate(protectMutation(http.HandlerFunc(h.create))))
+	mux.Handle("GET /api/v1/customers", authenticate(http.HandlerFunc(h.list)))
+	mux.Handle("GET /api/v1/customers/{externalID}", authenticate(http.HandlerFunc(h.get)))
+}
+
+func registerBrowserCustomerRoutes(mux *http.ServeMux, browser *auth.BrowserAuth, service *customer.Service) {
+	registerCustomerRoutesWithMiddleware(mux, service, browser.RequireSession, auth.RequireCSRF)
 }
 
 func (h *customerHandler) create(w http.ResponseWriter, r *http.Request) {
