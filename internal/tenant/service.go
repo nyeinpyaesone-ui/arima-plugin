@@ -157,6 +157,13 @@ VALUES ($1::uuid, $2, 'tenant.created', 'tenant', $1, 'succeeded', $3, $4::jsonb
 		tenantID, principal.Subject, correlationID, string(details)); err != nil {
 		return Organization{}, fmt.Errorf("write tenant provisioning audit event: %w", err)
 	}
+
+	eventPayload, _ := json.Marshal(map[string]string{"tenant_id": tenantID, "owner_subject": principal.Subject})
+	if _, err := tx.ExecContext(ctx, `
+INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload)
+VALUES ($1::uuid, 'tenant', $1, 'tenant.created', $2::jsonb)`, tenantID, string(eventPayload)); err != nil {
+		return Organization{}, fmt.Errorf("enqueue tenant provisioning event: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `
 UPDATE tenant_signup_requests SET tenant_id = $3::uuid
 WHERE subject = $1 AND idempotency_key = $2`, principal.Subject, key, tenantID); err != nil {
