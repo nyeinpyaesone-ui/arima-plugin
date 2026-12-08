@@ -8,6 +8,7 @@ import (
 
 	"github.com/nyeinpyaesone-ui/arima/internal/auth"
 	"github.com/nyeinpyaesone-ui/arima/internal/customer"
+	"github.com/nyeinpyaesone-ui/arima/internal/tenant"
 )
 
 type healthResponse struct {
@@ -49,6 +50,26 @@ func NewWithCustomerService(verifier auth.TokenVerifier, readiness func(context.
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"service": "arima-erp-api", "status": "running", "docs": "https://github.com/nyeinpyaesone-ui/arima/blob/main/api/openapi/openapi.yaml"})
+	})
+	return securityHeaders(mux)
+}
+
+// NewWithBrowserWorkspace wires the first authenticated browser workspace.
+// Provider sessions are cookie-backed and tenant access remains membership/RLS enforced.
+func NewWithBrowserWorkspace(readiness func(context.Context) error, customers *customer.Service, browser *auth.BrowserAuth, tenants *tenant.Service) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health/live", health("live"))
+	mux.HandleFunc("GET /health/ready", readinessHandler(readiness))
+	if browser != nil {
+		registerBrowserRoutes(mux, browser, tenants)
+		registerBrowserCustomerRoutes(mux, browser, customers)
+	} else {
+		mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "authentication is not configured", http.StatusServiceUnavailable) })
+		mux.HandleFunc("GET /api/v1/session", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "authentication is not configured", http.StatusServiceUnavailable) })
+	}
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" { http.NotFound(w, r); return }
+		writeJSON(w, http.StatusOK, map[string]string{"service":"arima-erp-api","status":"running"})
 	})
 	return securityHeaders(mux)
 }
