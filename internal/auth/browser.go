@@ -104,7 +104,7 @@ func (b *BrowserAuth) BeginLogin(w http.ResponseWriter, r *http.Request) error {
 INSERT INTO auth_login_states (state_hash, nonce, code_verifier, expires_at)
 VALUES ($1, $2, $3, now() + interval '10 minutes')`, tokenHash(state), nonce, verifier)
 	if err != nil { return fmt.Errorf("persist OIDC login state: %w", err) }
-	http.Redirect(w, r, b.oauth.AuthCodeURL(state, oidc.Nonce(nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
+	http.Redirect(w, r, b.oauth.AuthCodeURL(state, oauth2.SetAuthURLParam("nonce", nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 	return nil
 }
 
