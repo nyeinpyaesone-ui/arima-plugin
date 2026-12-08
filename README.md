@@ -12,7 +12,7 @@
 - Standalone outbox worker with bounded tenant pagination, concurrent-safe leases, delivery timeout, authenticated HTTPS webhook publisher, retry and dead-letter handling.
 - Multi-architecture container image builds for Linux AMD64 and ARM64; the image contains both API and worker binaries.
 
-The system is not yet production-ready. A real OIDC provider, tenant provisioning process, webhook receiver, hosting provider, production database roles, worker monitoring and staging rollback still require environment-specific implementation and verification. Product modules such as inventory, sales, purchasing, accounting, payments, branches, reporting and approval workflows remain future implementation work.
+The system is not yet production-ready. ZITADEL has been selected, but its project configuration, browser login/BFF session, tenant provisioning API, webhook receiver, hosting provider, production database roles, worker monitoring and staging rollback still require implementation and environment-specific verification. Product modules such as inventory, sales, purchasing, accounting, payments, branches, reporting and approval workflows remain future implementation work.
 
 ## Quick start
 
@@ -53,7 +53,7 @@ API variables:
 - ARIMA_DATABASE_URL: PostgreSQL URL. Production requires sslmode=verify-full.
 - ARIMA_READ_HEADER_TIMEOUT, ARIMA_READ_TIMEOUT, ARIMA_WRITE_TIMEOUT and ARIMA_IDLE_TIMEOUT: validated Go durations.
 
-The OIDC verifier uses provider discovery and JWKS through the maintained go-oidc library. The verified token must include non-empty sub and tenant_id claims. The application does not load dotenv files automatically.
+The OIDC verifier uses provider discovery and JWKS through the maintained go-oidc library. The verified token must include a non-empty sub. ARIMA resolves organization membership from PostgreSQL; X-ARIMA-Tenant is only an organization selector and never an authorization grant. The application does not load dotenv files automatically.
 
 ## Database and tenant access
 
@@ -61,7 +61,7 @@ Apply the reviewed migrations in order:
 
 1. migrations/0001_tenant_foundation.up.sql
 2. migrations/0002_outbox_leases.up.sql
-3. migrations/0003_tenant_authorization.up.sql
+3. migrations/0003_tenant_authorization.up.sql\n4. migrations/0004_tenant_onboarding.up.sql
 
 The API never runs migrations at startup. Use a dedicated migration identity. API and worker runtime identities must be NOSUPERUSER and NOBYPASSRLS. The API role requires read-only access to tenant role/membership tables and only required business DML. The worker role requires SELECT on tenants and SELECT/UPDATE on outbox_events; it must not receive business-record or membership administration access.
 
@@ -85,7 +85,7 @@ PR CI runs workflow lint, module integrity/tidy checks, formatting, vet, vulnera
 
 ## Documentation
 
-- [Authentication boundary](docs/security/authentication-boundary.md)
+- [Authentication boundary](docs/security/authentication-boundary.md)\n- [ZITADEL and tenant onboarding](docs/security/zitadel-tenant-onboarding.md)
 - [Development workflow](docs/development-workflow.md)
 - [Database migrations](migrations/README.md)
 - [Tenant access provisioning](docs/runbooks/tenant-access-provisioning.md)
