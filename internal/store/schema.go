@@ -85,7 +85,7 @@ WHERE c.oid = to_regclass('public.tenant_signup_requests')
     SELECT 1 FROM pg_policies p
     WHERE p.schemaname = 'public'
       AND p.tablename = 'tenant_signup_requests'
-      AND p.policyname = 'signup_subject_access'
+      AND p.policyname = 'signup_subject_isolation'
       AND p.qual IS NOT NULL
       AND p.with_check IS NOT NULL
   )`
@@ -94,7 +94,7 @@ WHERE c.oid = to_regclass('public.tenant_signup_requests')
 		return fmt.Errorf("verify signup idempotency row-level security: %w", err)
 	}
 	if !signupRLSReady {
-		return errors.New("tenant signup idempotency must have forced RLS and signup_subject_access policy")
+		return errors.New("tenant signup idempotency must have forced RLS and signup_subject_isolation policy")
 	}
 	const leaseQuery = `
 SELECT count(*) = 2
