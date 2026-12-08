@@ -12,8 +12,8 @@ import (
 
 var ErrOIDCNotConfigured = errors.New("OIDC issuer and audience must both be configured")
 
-// OIDCVerifier delegates JWT signature verification to the maintained go-oidc
-// implementation. Its remote key set refreshes provider keys as signing keys rotate.
+// OIDCVerifier delegates JWT signature verification to go-oidc and uses provider
+// discovery/JWKS rotation. Tenant membership is resolved by ARIMA, not token claims.
 type OIDCVerifier struct {
 	verifier *oidc.IDTokenVerifier
 }
@@ -33,13 +33,12 @@ func NewOIDCVerifier(ctx context.Context, issuer, audience string) (*OIDCVerifie
 	if err != nil {
 		return nil, fmt.Errorf("discover OIDC provider: %w", err)
 	}
-	return &OIDCVerifier{
-		verifier: provider.Verifier(&oidc.Config{ClientID: audience}),
-	}, nil
+	return &OIDCVerifier{verifier: provider.Verifier(&oidc.Config{ClientID: audience})}, nil
 }
 
-// Verify validates the JWT signature, exact issuer, audience, expiry and not-before
-// using the provider's discovery metadata and rotating JWKS, then requires tenant identity.
+// Verify validates the JWT and returns identity claims. tenant_id is deliberately
+// optional for multi-organization users; ARIMA checks the selected tenant against
+// the caller's active database membership for every protected operation.
 func (v *OIDCVerifier) Verify(ctx context.Context, rawToken string) (Principal, error) {
 	if v == nil || v.verifier == nil {
 		return Principal{}, ErrOIDCNotConfigured
@@ -49,19 +48,21 @@ func (v *OIDCVerifier) Verify(ctx context.Context, rawToken string) (Principal, 
 		return Principal{}, ErrInvalidToken
 	}
 	var claims struct {
-		TenantID string `json:"tenant_id"`
+		TenantID      string `json:"tenant_id"`
+		Email         string `json:"email"`
+		EmailVerified bool   `json:"email_verified"`
+		Name          string `json:"name"`
 	}
-	if err := token.Claims(&claims); err != nil {
+	if err := token.Claims(&claims); err != nil || strings.TrimSpace(token.Subject) == "" {
 		return Principal{}, ErrInvalidToken
 	}
-	if strings.TrimSpace(token.Subject) == "" || strings.TrimSpace(claims.TenantID) == "" {
-		return Principal{}, ErrInvalidToken
-	}
-	return Principal{Subject: token.Subject, TenantID: claims.TenantID}, nil
+	return Principal{
+		Subject: token.Subject, TenantID: strings.TrimSpace(claims.TenantID),
+		Email: strings.TrimSpace(claims.Email), EmailVerified: claims.EmailVerified,
+		DisplayName: strings.TrimSpace(claims.Name),
+	}, nil
 }
 
-// NewOIDCVerifierFromEnv treats wholly absent configuration as disabled outside
-// production; partial configuration is rejected to prevent silent misconfiguration.
 func NewOIDCVerifierFromEnv(ctx context.Context, getenv func(string) string) (TokenVerifier, error) {
 	if getenv == nil {
 		return nil, errors.New("environment reader must not be nil")
