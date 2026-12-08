@@ -194,6 +194,13 @@ func (b *BrowserAuth) RequireSession(next http.Handler) http.Handler {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+		if selected := strings.TrimSpace(r.Header.Get(TenantSelectorHeader)); selected != "" {
+			if len(selected) > 64 || strings.ContainsAny(selected, " \\t\\r\\n") {
+				http.Error(w, "invalid tenant selector", http.StatusBadRequest)
+				return
+			}
+			session.Principal.TenantID = selected
+		}
 		ctx := context.WithValue(r.Context(), principalContextKey{}, session.Principal)
 		ctx = context.WithValue(ctx, browserSessionContextKey{}, session)
 		next.ServeHTTP(w, r.WithContext(ctx))
