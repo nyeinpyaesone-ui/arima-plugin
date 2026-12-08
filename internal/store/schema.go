@@ -22,7 +22,10 @@ SELECT
 	AND to_regclass('public.outbox_events') IS NOT NULL
 	AND to_regclass('public.tenant_roles') IS NOT NULL
 	AND to_regclass('public.tenant_role_permissions') IS NOT NULL
-	AND to_regclass('public.tenant_memberships') IS NOT NULL`
+	AND to_regclass('public.tenant_memberships') IS NOT NULL
+	AND to_regclass('public.auth_sessions') IS NOT NULL
+	AND to_regclass('public.auth_login_states') IS NOT NULL
+	AND to_regclass('public.tenant_signup_requests') IS NOT NULL`
 	var tablesReady bool
 	if err := db.QueryRowContext(ctx, tablesQuery).Scan(&tablesReady); err != nil {
 		return fmt.Errorf("verify PostgreSQL schema: %w", err)
@@ -52,6 +55,27 @@ WHERE n.nspname = 'public'
 	}
 	if !rlsReady {
 		return errors.New("tenant isolation is not production-ready: all tenant tables must have ENABLE and FORCE ROW LEVEL SECURITY plus tenant_isolation USING/WITH CHECK policy")
+	}
+	const tenantCatalogRLSQuery = `
+SELECT relrowsecurity AND relforcerowsecurity
+FROM pg_class
+WHERE oid = to_regclass('public.tenants')
+  AND EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'tenants'
+      AND policyname = 'tenant_catalog_access' AND qual IS NOT NULL
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'tenants'
+      AND policyname = 'tenant_catalog_provision' AND with_check IS NOT NULL
+  )`
+	var tenantCatalogRLSReady bool
+	if err := db.QueryRowContext(ctx, tenantCatalogRLSQuery).Scan(&tenantCatalogRLSReady); err != nil {
+		return fmt.Errorf("verify tenant catalogue row-level security: %w", err)
+	}
+	if !tenantCatalogRLSReady {
+		return errors.New("tenant catalogue must have forced RLS and tenant_catalog_access/provision policies")
 	}
 	const leaseQuery = `
 SELECT count(*) = 2
