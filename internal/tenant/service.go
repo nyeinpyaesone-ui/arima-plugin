@@ -96,6 +96,9 @@ func (s *Service) Create(ctx context.Context, principal auth.Principal, key, dis
 	if err != nil { return Organization{}, fmt.Errorf("begin organization provisioning: %w", err) }
 	defer tx.Rollback()
 
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", principal.Subject); err != nil {
+		return Organization{}, fmt.Errorf("set provisioning identity context: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantID); err != nil {
 		return Organization{}, fmt.Errorf("set provisioning tenant context: %w", err)
 	}
