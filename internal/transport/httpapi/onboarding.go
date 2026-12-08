@@ -33,7 +33,9 @@ func registerBrowserRoutes(mux *http.ServeMux, browser *auth.BrowserAuth, tenant
 	})
 	mux.Handle("GET /api/v1/session", browser.RequireSession(http.HandlerFunc(currentSession)))
 	mux.Handle("POST /auth/logout", browser.RequireSession( auth.RequireCSRF(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		browser.Logout(w, r)
+		if err := browser.Logout(w, r); err != nil {
+			http.Error(w, "session revocation failed", http.StatusServiceUnavailable)
+		}
 	}))))
 	h := &tenantHandler{service: tenants}
 	mux.Handle("GET /api/v1/tenants", browser.RequireSession(http.HandlerFunc(h.list)))
