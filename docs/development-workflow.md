@@ -25,7 +25,7 @@ The database volume persists after `make dev-down`; do not use `docker compose d
 3. Use Conventional Commits and `git commit -s` with your own verified Git identity.
 4. Pre-commit runs formatting and repository hygiene checks. Pre-push runs `make check` and `make web-check`.
 5. Push normally and open a draft PR to `main`. Never force-push shared history or push directly to `main`.
-6. CI is authoritative for PostgreSQL integration, Compose smoke tests, security scans and container builds. Keep the PR draft until all required checks pass and review is complete.
+6. CI builds this exact Dev Container using `devcontainers/ci` and runs `make check`, `make web-check`, pre-commit hooks and Compose configuration validation inside it. The separate repository CI remains authoritative for PostgreSQL integration, live Compose API/worker smoke tests, security scans and container builds. A passing Dev Container job proves the committed toolchain/bootstrap path, not a developer's local Codespace session. Keep the PR draft until all required checks pass and review is complete.
 
 See [Contributing](../CONTRIBUTING.md) and the [engineering execution plan](engineering-execution-plan.md) for task sequencing and acceptance criteria.
 

@@ -17,7 +17,7 @@ This is the ordered work queue for making the current onboarding branch safe to 
 
 ### DEVX-01 — Reproducible Dev Container
 
-**Status:** Configuration committed; clean-container verification pending.
+**Status:** Configuration committed; automated clean-container verification added; first successful run pending.
 
 - [ ] Open the repository in the Dev Container / Codespace.
 - [ ] Confirm Go 1.26.11, Node 22, Python 3.12 and Docker Compose.
@@ -26,11 +26,11 @@ This is the ordered work queue for making the current onboarding branch safe to 
 - [ ] Start the API/web stack using the documented local environment.
 - [ ] Record actual command output and environment details in the PR.
 
-**Acceptance:** A clean Codespace can bootstrap without undocumented host dependencies.
+**Acceptance:** A clean Codespace can bootstrap without undocumented host dependencies. The Dev Container CI workflow must build the same configuration and pass all repository checks before this task is complete.
 
 ### DEVX-02 — Pre-commit and commit discipline
 
-**Status:** Configuration committed; runtime verification pending.
+**Status:** Configuration committed; automated hook execution added to Dev Container CI; first successful run pending.
 
 - [ ] Install pre-commit and both Git hook types.
 - [ ] Verify formatting/whitespace/YAML/JSON/private-key hooks.
@@ -38,7 +38,20 @@ This is the ordered work queue for making the current onboarding branch safe to 
 - [ ] Verify a deliberately malformed fixture is rejected, then remove the fixture.
 - [ ] Confirm `git commit -s` works with the contributor's verified Git identity.
 
-**Acceptance:** Local hooks provide fast feedback; CI remains the final authority.
+**Acceptance:** Local hooks provide fast feedback; the Dev Container CI executes the hooks; existing integration CI remains the final authority.
+
+### DEVX-04 — Execute checks inside the committed Dev Container
+
+**Status:** Workflow committed; first GitHub Actions run pending.
+
+- [ ] Build the exact repository Dev Container in GitHub Actions using `devcontainers/ci`.
+- [ ] Execute toolchain checks and `go mod verify` inside the container.
+- [ ] Execute `make check`, `make web-check` and `pre-commit run --all-files` inside the container.
+- [ ] Validate both API and worker Compose configurations inside the container.
+- [ ] Keep PostgreSQL integration and live Compose worker smoke coverage in the existing dedicated CI workflow; do not treat static Compose config validation as runtime proof.
+- [ ] Fix any reproducibility failures in a separate focused commit and rerun the workflow.
+
+**Acceptance:** The Dev Container build and its in-container checks pass on a clean GitHub Actions runner. This validates the committed environment definition; it does not replace real Codespace verification or database-backed integration CI.
 
 ### BLOCKER-01 — Repair worker tenant discovery without widening privileges
 
@@ -78,6 +91,7 @@ Keep each logical unit in its own commit:
 1. `chore(devcontainer): add reproducible Go and web workspace`
 2. `chore(git-hooks): add pre-commit and pre-push quality gates`
 3. `fix(rls): scope tenant catalogue policies by runtime role`
-4. `docs(dev-flow): reconcile setup and verification instructions`
+4. `ci(devcontainer): execute repository checks in canonical workspace`
+5. `docs(dev-flow): reconcile setup and verification instructions`
 
 This sequence is a plan, not a claim that all four tasks are complete. Update this checklist only with observed evidence. Push normally to the feature branch; never force-push or merge while CI is red.

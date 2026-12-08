@@ -1,0 +1,75 @@
+name: Dev Container
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - ".pre-commit-config.yaml"
+      - "Makefile"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "internal/**"
+      - "web/**"
+      - ".github/workflows/devcontainer.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - ".pre-commit-config.yaml"
+      - "Makefile"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "internal/**"
+      - "web/**"
+      - ".github/workflows/devcontainer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build and verify in repository Dev Container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build Dev Container and execute repository checks
+        uses: devcontainers/ci@v0.3
+        with:
+          push: never
+          runCmd: |
+            set -euo pipefail
+
+            echo "==> Toolchain"
+            go version
+            node --version
+            npm --version
+            python3 --version
+            docker compose version
+
+            echo "==> Dependency integrity"
+            go mod verify
+
+            echo "==> Go formatting, vet, tests and build"
+            make check
+
+            echo "==> Frontend dependency install, typecheck and production build"
+            make web-check
+
+            echo "==> Git hygiene hooks"
+            pre-commit run --all-files
+
+            echo "==> Compose configuration validation"
+            docker compose --env-file configs/arima.env.example config --quiet
+            docker compose --env-file configs/arima.env.example --env-file configs/arima.worker.env.example -f compose.yaml -f compose.worker.yaml config --quiet
