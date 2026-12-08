@@ -77,6 +77,25 @@ WHERE oid = to_regclass('public.tenants')
 	if !tenantCatalogRLSReady {
 		return errors.New("tenant catalogue must have forced RLS and tenant_catalog_access/provision policies")
 	}
+	const signupRLSQuery = `
+SELECT c.relrowsecurity AND c.relforcerowsecurity
+FROM pg_class c
+WHERE c.oid = to_regclass('public.tenant_signup_requests')
+  AND EXISTS (
+    SELECT 1 FROM pg_policies p
+    WHERE p.schemaname = 'public'
+      AND p.tablename = 'tenant_signup_requests'
+      AND p.policyname = 'signup_subject_access'
+      AND p.qual IS NOT NULL
+      AND p.with_check IS NOT NULL
+  )`
+	var signupRLSReady bool
+	if err := db.QueryRowContext(ctx, signupRLSQuery).Scan(&signupRLSReady); err != nil {
+		return fmt.Errorf("verify signup idempotency row-level security: %w", err)
+	}
+	if !signupRLSReady {
+		return errors.New("tenant signup idempotency must have forced RLS and signup_subject_access policy")
+	}
 	const leaseQuery = `
 SELECT count(*) = 2
 FROM information_schema.columns
