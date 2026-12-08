@@ -4,13 +4,16 @@ ALTER TABLE tenants FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_catalog_access ON tenants
     FOR SELECT
     USING (
-        id::text = current_setting('app.tenant_id', true)
+        (id::text = current_setting('app.tenant_id', true) AND status = 'active')
         OR current_user = 'arima_outbox'
-        OR EXISTS (
-            SELECT 1 FROM tenant_memberships membership
-            WHERE membership.tenant_id = tenants.id
-              AND membership.subject = current_setting('app.subject', true)
-              AND membership.status = 'active'
+        OR (
+            status = 'active'
+            AND EXISTS (
+                SELECT 1 FROM tenant_memberships membership
+                WHERE membership.tenant_id = tenants.id
+                  AND membership.subject = current_setting('app.subject', true)
+                  AND membership.status = 'active'
+            )
         )
     );
 CREATE POLICY tenant_catalog_provision ON tenants
