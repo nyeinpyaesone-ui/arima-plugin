@@ -1,0 +1,45 @@
+name: Format feature branch
+on:
+  push:
+    branches: [feat/zitadel-tenant-onboarding]
+    paths:
+      - ".github/workflows/format-branch.yml"
+permissions:
+  contents: write
+  actions: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/zitadel-tenant-onboarding
+          persist-credentials: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.11"
+          cache: true
+      - id: format
+        name: Format Go sources and commit if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          gofmt -w ./cmd ./internal
+          if git diff --quiet; then
+            echo "formatted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cmd internal
+          git commit -m "style(go): format authentication and onboarding implementation"
+          git push origin HEAD:feat/zitadel-tenant-onboarding
+          echo "formatted=true" >> "$GITHUB_OUTPUT"
+      - name: Dispatch verification for formatted commit
+        if: steps.format.outputs.formatted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ci.yml --ref feat/zitadel-tenant-onboarding
+          gh workflow run web-ci.yml --ref feat/zitadel-tenant-onboarding
+          gh workflow run container-image.yml --ref feat/zitadel-tenant-onboarding
