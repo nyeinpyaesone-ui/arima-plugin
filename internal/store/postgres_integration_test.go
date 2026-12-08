@@ -20,10 +20,11 @@ import (
 func TestPostgresTenantIsolationAndAtomicControls(t *testing.T) {
 	dsn := strings.TrimSpace(os.Getenv("ARIMA_TEST_DATABASE_URL"))
 	runtimeDSN := strings.TrimSpace(os.Getenv("ARIMA_TEST_RUNTIME_DATABASE_URL"))
-	if dsn == "" || runtimeDSN == "" {
-		t.Skip("ARIMA_TEST_DATABASE_URL and ARIMA_TEST_RUNTIME_DATABASE_URL are required")
+	provisionerDSN := strings.TrimSpace(os.Getenv("ARIMA_TEST_PROVISIONER_DATABASE_URL"))
+	if dsn == "" || runtimeDSN == "" || provisionerDSN == "" {
+		t.Skip("ARIMA_TEST_DATABASE_URL, ARIMA_TEST_RUNTIME_DATABASE_URL and ARIMA_TEST_PROVISIONER_DATABASE_URL are required")
 	}
-	if !strings.Contains(dsn, "/arima_test") || !strings.Contains(runtimeDSN, "/arima_test") {
+	if !strings.Contains(dsn, "/arima_test") || !strings.Contains(runtimeDSN, "/arima_test") || !strings.Contains(provisionerDSN, "/arima_test") {
 		t.Fatal("refusing to run migration integration test unless both database names include arima_test")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -84,6 +85,18 @@ GRANT SELECT, INSERT, UPDATE ON tenant_records, audit_events, idempotency_keys, 
 GRANT SELECT, INSERT ON tenants TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;
 GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;
+DO $
+BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'arima_provisioner_test') THEN
+		CREATE ROLE arima_provisioner_test LOGIN PASSWORD 'arima_provisioner_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+	END IF;
+END $;
+GRANT CONNECT ON DATABASE arima_test TO arima_provisioner_test;
+GRANT USAGE ON SCHEMA public TO arima_provisioner_test;
+GRANT SELECT, INSERT ON tenants TO arima_provisioner_test;
+GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_provisioner_test;
+GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_provisioner_test;
+GRANT INSERT ON audit_events, outbox_events TO arima_provisioner_test;
 `)
 	if err != nil {
 		t.Fatalf("create restricted runtime test role: %v", err)
@@ -96,10 +109,21 @@ GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_membership
 	if err := runtimeDB.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
+	provisionerDB, err := sql.Open("pgx", provisionerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provisionerDB.Close()
+	if err := provisionerDB.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := VerifyProvisionerRole(ctx, provisionerDB); err != nil {
+		t.Fatalf("verify restricted provisioning identity: %v", err)
+	}
 
 	// Exercise verified organization signup, owner provisioning, subject-scoped
 	// idempotency replay and transactional permission grants under forced RLS.
-	onboarding, err := tenant.NewService(runtimeDB, runtimeDB)
+	onboarding, err := tenant.NewService(runtimeDB, provisionerDB)
 	if err != nil {
 		t.Fatal(err)
 	}
