@@ -82,7 +82,8 @@ GRANT USAGE ON SCHEMA public TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_records, audit_events, idempotency_keys, outbox_events TO arima_runtime;
 GRANT SELECT, INSERT ON tenants TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;
-GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;`)
+GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;
+GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;`)
 	if err != nil {
 		t.Fatalf("create restricted runtime test role: %v", err)
 	}
@@ -118,6 +119,25 @@ ORDER BY t.id`, "user-a")
 	if len(discovered) != 1 || discovered[0] != "11111111-1111-4111-8111-111111111111" {
 		t.Fatalf("subject discovery leaked inactive/foreign organizations: %v", discovered)
 	}
+
+	// Signup idempotency rows are visible only to the transaction-local verified subject.
+	signupTx, err := runtimeDB.BeginTx(ctx, nil)
+	if err != nil { t.Fatal(err) }
+	if _, err := signupTx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", "user-a"); err != nil { t.Fatal(err) }
+	if _, err := signupTx.ExecContext(ctx, "INSERT INTO tenant_signup_requests (subject, idempotency_key, request_hash) VALUES ($1, $2, $3)", "user-a", "rls-check-key-0001", make([]byte, 32)); err != nil {
+		t.Fatalf("insert signup idempotency row under matching subject: %v", err)
+	}
+	var ownSignupRows int
+	if err := signupTx.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&ownSignupRows); err != nil { t.Fatal(err) }
+	if ownSignupRows != 1 { t.Fatalf("matching subject sees %d signup rows, want 1", ownSignupRows) }
+	if err := signupTx.Commit(); err != nil { t.Fatal(err) }
+	otherSubjectTx, err := runtimeDB.BeginTx(ctx, nil)
+	if err != nil { t.Fatal(err) }
+	if _, err := otherSubjectTx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", "user-b"); err != nil { t.Fatal(err) }
+	var foreignSignupRows int
+	if err := otherSubjectTx.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&foreignSignupRows); err != nil { t.Fatal(err) }
+	if foreignSignupRows != 0 { t.Fatalf("different subject sees %d signup rows, want 0", foreignSignupRows) }
+	if err := otherSubjectTx.Commit(); err != nil { t.Fatal(err) }
 
 	const tenantA = "11111111-1111-4111-8111-111111111111"
 	const tenantB = "22222222-2222-4222-8222-222222222222"
