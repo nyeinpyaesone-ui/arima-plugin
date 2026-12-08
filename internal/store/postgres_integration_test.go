@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nyeinpyaesone-ui/arima/internal/auth"
+	tenantpkg "github.com/nyeinpyaesone-ui/arima/internal/tenant"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -80,7 +81,9 @@ END $$;
 GRANT CONNECT ON DATABASE arima_test TO arima_runtime;
 GRANT USAGE ON SCHEMA public TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_records, audit_events, idempotency_keys, outbox_events TO arima_runtime;
-GRANT SELECT ON tenants, tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;`)
+GRANT SELECT, INSERT ON tenants TO arima_runtime;
+GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;
+GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;`)
 	if err != nil {
 		t.Fatalf("create restricted runtime test role: %v", err)
 	}
@@ -119,6 +122,34 @@ ORDER BY t.id`, "user-a")
 
 	const tenantA = "11111111-1111-4111-8111-111111111111"
 	const tenantB = "22222222-2222-4222-8222-222222222222"
+
+	// End-to-end provisioning: owner creation, idempotent retry and subject isolation.
+	tenantService, err := tenantpkg.NewService(runtimeDB, runtimeDB)
+	if err != nil { t.Fatal(err) }
+	newOwner := auth.Principal{Subject:"signup-owner", Email:"owner@example.com", EmailVerified:true}
+	newOrg, err := tenantService.Create(ctx, newOwner, "signup-idempotency-0001", "Northstar Trading", "signup-correlation-1")
+	if err != nil { t.Fatalf("provision organization: %v", err) }
+	replayedOrg, err := tenantService.Create(ctx, newOwner, "signup-idempotency-0001", "Northstar Trading", "signup-correlation-2")
+	if err != nil || replayedOrg.ID != newOrg.ID || replayedOrg.Role != "owner" {
+		t.Fatalf("idempotent organization retry = %#v, err=%v", replayedOrg, err)
+	}
+	if _, err := tenantService.Create(ctx, newOwner, "signup-idempotency-0001", "Different Organization", "signup-correlation-3"); !errors.Is(err, tenantpkg.ErrIdempotencyConflict) {
+		t.Fatalf("reused signup key with different payload must conflict, got %v", err)
+	}
+	newOwnerOrgs, err := tenantService.List(ctx, newOwner)
+	if err != nil || len(newOwnerOrgs) != 1 || newOwnerOrgs[0].ID != newOrg.ID || newOwnerOrgs[0].Role != "owner" {
+		t.Fatalf("new owner membership discovery = %#v, err=%v", newOwnerOrgs, err)
+	}
+	unrelatedOrgs, err := tenantService.List(ctx, auth.Principal{Subject:"unrelated-user"})
+	if err != nil || len(unrelatedOrgs) != 0 {
+		t.Fatalf("unrelated identity discovered organizations: %#v, err=%v", unrelatedOrgs, err)
+	}
+	if err := repo.WithinTenant(ctx, newOrg.ID, func(tx *TenantTx) error {
+		if err := tx.RequirePermission(ctx, newOwner.Subject, "customer.write"); err != nil { return err }
+		return tx.RequirePermission(ctx, newOwner.Subject, "tenant.manage")
+	}); err != nil {
+		t.Fatalf("new organization owner permissions: %v", err)
+	}
 	for _, tenant := range []struct{ id, slug string }{{tenantA, "integration-tenant-a"}, {tenantB, "integration-tenant-b"}} {
 		if _, err := db.ExecContext(ctx, "INSERT INTO tenants (id, slug) VALUES ($1::uuid, $2) ON CONFLICT (id) DO NOTHING", tenant.id, tenant.slug); err != nil {
 			t.Fatal(err)
