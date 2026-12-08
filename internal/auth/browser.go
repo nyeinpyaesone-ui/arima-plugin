@@ -211,7 +211,7 @@ func (b *BrowserAuth) RequireSession(next http.Handler) http.Handler {
 			return
 		}
 		if selected := strings.TrimSpace(r.Header.Get(TenantSelectorHeader)); selected != "" {
-			if len(selected) > 64 || strings.ContainsAny(selected, " \\t\\r\\n") {
+			if len(selected) > 64 || strings.ContainsAny(selected, " \t\r\n") {
 				http.Error(w, "invalid tenant selector", http.StatusBadRequest)
 				return
 			}
