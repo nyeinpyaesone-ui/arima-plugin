@@ -16,8 +16,8 @@ import (
 	"github.com/nyeinpyaesone-ui/arima/internal/config"
 	"github.com/nyeinpyaesone-ui/arima/internal/customer"
 	"github.com/nyeinpyaesone-ui/arima/internal/store"
-	"github.com/nyeinpyaesone-ui/arima/internal/transport/httpapi"
 	"github.com/nyeinpyaesone-ui/arima/internal/tenant"
+	"github.com/nyeinpyaesone-ui/arima/internal/transport/httpapi"
 )
 
 func main() {
