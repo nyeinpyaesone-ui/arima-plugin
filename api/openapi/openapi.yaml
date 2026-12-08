@@ -33,6 +33,122 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+  /auth/login:
+    get:
+      operationId: beginBrowserLogin
+      security: []
+      summary: Start ZITADEL Authorization Code + PKCE login
+      responses:
+        '302': { description: Redirect to the configured OIDC issuer }
+  /auth/callback:
+    get:
+      operationId: completeBrowserLogin
+      security: []
+      summary: Complete OIDC callback and establish an opaque server-side session
+      parameters:
+        - in: query
+          name: code
+          required: true
+          schema: { type: string }
+        - in: query
+          name: state
+          required: true
+          schema: { type: string }
+      responses:
+        '303': { description: Session created; redirect to /app }
+        '401': { description: Invalid state, nonce, token or authorization code }
+  /auth/logout:
+    post:
+      operationId: logoutBrowserSession
+      security:
+        - cookieSession: []
+      parameters:
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Server-side session revoked and cookies cleared }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/session:
+    get:
+      operationId: currentBrowserSession
+      security:
+        - cookieSession: []
+      summary: Return the authenticated browser identity
+      responses:
+        '200':
+          description: Verified OIDC identity
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject, email, email_verified, display_name]
+                properties:
+                  subject: { type: string }
+                  email: { type: string }
+                  email_verified: { type: boolean }
+                  display_name: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/tenants:
+    get:
+      operationId: listOrganizations
+      security:
+        - cookieSession: []
+      summary: List active organizations for the authenticated subject
+      responses:
+        '200':
+          description: Active organization memberships
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Organization' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      operationId: createOrganization
+      security:
+        - cookieSession: []
+      summary: Create an organization and assign the caller as its initial owner
+      description: Requires a verified email claim. The server generates the tenant ID and slug; the client cannot choose roles or permissions. Tenant, owner role, permissions, membership, audit event, outbox event and idempotency result commit atomically using the restricted provisioning database identity.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 200 }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-Request-ID
+          required: false
+          schema: { type: string, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [display_name]
+              properties:
+                display_name: { type: string, minLength: 1, maxLength: 160 }
+      responses:
+        '201':
+          description: Organization created or idempotent replay
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organization' }
+        '400': { description: Invalid organization name or idempotency key }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Verified email is required }
+        '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/me:
     get:
       operationId: currentIdentity
@@ -249,6 +365,10 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
 components:
   securitySchemes:
+    cookieSession:
+      type: apiKey
+      in: cookie
+      name: arima_session
     bearerAuth:
       type: http
       scheme: bearer
@@ -276,6 +396,15 @@ components:
         version: { type: string }
         data: { type: object, additionalProperties: true }
         updated_at: { type: string, format: date-time }
+    Organization:
+      type: object
+      required: [id, slug, display_name, status, role]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        display_name: { type: string }
+        status: { type: string, enum: [active, suspended, closed] }
+        role: { type: string }
     CustomerCreate:
       type: object
       additionalProperties: false
