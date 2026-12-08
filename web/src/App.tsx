@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 type Session = { subject: string; email: string; email_verified: boolean; display_name: string };
 type Organization = { id: string; slug: string; display_name: string; status: string; role: string };
@@ -6,11 +7,14 @@ type Customer = { id: string; external_id: string; name: string; email?: string;
 type CustomerPage = { items: Customer[]; next_cursor: string };
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(path, {
     ...init,
     credentials: "same-origin",
     cache: "no-store",
-    headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers }
+    headers
   });
   if (!response.ok) {
     const message = (await response.text()).trim();
@@ -100,7 +104,7 @@ function App() {
     return () => { active = false; };
   }, [session, selectedTenant]);
 
-  async function createOrganization(event: React.FormEvent<HTMLFormElement>) {
+  async function createOrganization(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setWorking(true); setError(""); setNotice("");
     try {
@@ -119,7 +123,7 @@ function App() {
     } finally { setWorking(false); }
   }
 
-  async function createCustomer(event: React.FormEvent<HTMLFormElement>) {
+  async function createCustomer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedTenant) return;
     setWorking(true); setError(""); setNotice("");
