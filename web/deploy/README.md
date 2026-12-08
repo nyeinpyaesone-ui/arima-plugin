@@ -1,6 +1,6 @@
 # Web deployment boundary
 
-This frontend is a static SPA. The included Nginx template serves the built Vite output and forwards the two implemented API health routes on the same origin.
+This frontend is a static SPA. The included Nginx template serves the built Vite output and forwards `/auth/*`, `/api/*` and the implemented health routes to the Go API on the same origin. Same-origin proxying is required for the browser session and CSRF cookies.
 
 ## Required deployment inputs
 
@@ -36,6 +36,8 @@ Copy the built `web/dist/` directory into the configured Nginx document root bef
 | `/` and SPA routes | Serve the static app; unknown paths fall back to `index.html` |
 | `/health/live` | Proxy to Go API liveness handler |
 | `/health/ready` | Proxy to Go API readiness handler |
+| `/auth/*` | Proxy OIDC login, callback and logout routes |
+| `/api/*` | Proxy authenticated ERP session, tenant and customer APIs |
 | Other `/health/*` paths | Return 404 |
 
 The API handlers currently return HTTP 200 with JSON status values. Readiness is a scaffold response and does not yet validate database, broker, or other downstream dependencies. Do not interpret it as a production dependency-readiness guarantee.
