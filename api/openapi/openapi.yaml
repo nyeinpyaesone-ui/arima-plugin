@@ -171,6 +171,8 @@ paths:
   /api/v1/customers:
     get:
       operationId: listCustomers
+      security:
+        - cookieSession: []
       summary: List customers in the authenticated tenant
       description: Requires customer.read. Results are ordered by external_id and use bounded keyset pagination. The opaque cursor does not grant access and is scoped by the verified tenant on every request.
       parameters:
@@ -194,6 +196,8 @@ paths:
         '503': { description: Customer service is not configured }
     post:
       operationId: createCustomer
+      security:
+        - cookieSession: []
       summary: Create a customer within the authenticated tenant
       description: Requires customer.write permission. The customer record, audit event, idempotency response and outbox event are committed atomically. Replays with the same key and payload return the original result.
       parameters:
@@ -226,6 +230,8 @@ paths:
   /api/v1/customers/{externalID}:
     get:
       operationId: getCustomer
+      security:
+        - cookieSession: []
       summary: Read a customer within the authenticated tenant
       description: Requires customer.read permission. Tenant context is derived from the verified token and enforced again by PostgreSQL RLS.
       parameters:
