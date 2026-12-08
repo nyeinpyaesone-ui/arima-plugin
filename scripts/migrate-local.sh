@@ -1,13 +1,13 @@
 #!/bin/sh
 set -eu
 
-: "\${PGHOST:?PGHOST is required}"
-: "\${PGUSER:?PGUSER is required}"
-: "\${PGPASSWORD:?PGPASSWORD is required}"
-: "\${PGDATABASE:?PGDATABASE is required}"
-: "\${ARIMA_API_DB_PASSWORD:?ARIMA_API_DB_PASSWORD is required}"
-: "\${ARIMA_OUTBOX_DB_PASSWORD:?ARIMA_OUTBOX_DB_PASSWORD is required}"
-: "\${ARIMA_PROVISIONER_DB_PASSWORD:?ARIMA_PROVISIONER_DB_PASSWORD is required}"
+: "${PGHOST:?PGHOST is required}"
+: "${PGUSER:?PGUSER is required}"
+: "${PGPASSWORD:?PGPASSWORD is required}"
+: "${PGDATABASE:?PGDATABASE is required}"
+: "${ARIMA_API_DB_PASSWORD:?ARIMA_API_DB_PASSWORD is required}"
+: "${ARIMA_OUTBOX_DB_PASSWORD:?ARIMA_OUTBOX_DB_PASSWORD is required}"
+: "${ARIMA_PROVISIONER_DB_PASSWORD:?ARIMA_PROVISIONER_DB_PASSWORD is required}"
 
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE IF NOT EXISTS public.arima_schema_migrations (
