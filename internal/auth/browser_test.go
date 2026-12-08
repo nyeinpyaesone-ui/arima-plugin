@@ -27,16 +27,20 @@ func TestRequireCSRFRejectsMissingAndMismatchedTokens(t *testing.T) {
 	handler := RequireCSRF(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("handler must not run when CSRF validation fails")
 	}))
-	for _, tc := range []struct{name, cookie, header string}{
-		{name:"missing cookie", header:"csrf"},
-		{name:"missing header", cookie:"csrf"},
-		{name:"mismatched header", cookie:"csrf", header:"other"},
-		{name:"wrong session hash", cookie:"csrf", header:"csrf"},
+	for _, tc := range []struct{ name, cookie, header string }{
+		{name: "missing cookie", header: "csrf"},
+		{name: "missing header", cookie: "csrf"},
+		{name: "mismatched header", cookie: "csrf", header: "other"},
+		{name: "wrong session hash", cookie: "csrf", header: "csrf"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
-			if tc.cookie != "" { req.AddCookie(&http.Cookie{Name: CSRFCookieName, Value: tc.cookie}) }
-			if tc.header != "" { req.Header.Set(CSRFHeaderName, tc.header) }
+			if tc.cookie != "" {
+				req.AddCookie(&http.Cookie{Name: CSRFCookieName, Value: tc.cookie})
+			}
+			if tc.header != "" {
+				req.Header.Set(CSRFHeaderName, tc.header)
+			}
 			ctx := context.WithValue(req.Context(), browserSessionContextKey{}, BrowserSession{CSRFHash: tokenHash("different")})
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req.WithContext(ctx))
@@ -57,11 +61,13 @@ func TestRequireCSRFRequiresAuthenticatedSession(t *testing.T) {
 }
 
 func TestSessionCookiesUseSecureHttpOnlySessionCookie(t *testing.T) {
-	browser := &BrowserAuth{secure:true}
+	browser := &BrowserAuth{secure: true}
 	rec := httptest.NewRecorder()
 	browser.setSessionCookies(rec, "session", "csrf", 12*60*60*1e9)
 	cookies := rec.Result().Cookies()
-	if len(cookies) != 2 { t.Fatalf("got %d cookies, want 2", len(cookies)) }
+	if len(cookies) != 2 {
+		t.Fatalf("got %d cookies, want 2", len(cookies))
+	}
 	for _, cookie := range cookies {
 		switch cookie.Name {
 		case SessionCookieName:

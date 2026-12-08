@@ -10,7 +10,7 @@ import (
 )
 
 func TestMakeSlug(t *testing.T) {
-	for _, tc := range []struct{input, want string}{
+	for _, tc := range []struct{ input, want string }{
 		{"Arima Trading Co.", "arima-trading-co"},
 		{"  North / South & Co  ", "north-south-co"},
 		{"東京", "organization"},
@@ -40,7 +40,7 @@ func TestListRequiresVerifiedSubjectBeforeDatabaseAccess(t *testing.T) {
 func TestCreateRequiresVerifiedEmailBeforeDatabaseAccess(t *testing.T) {
 	service := &Service{}
 	_, err := service.Create(context.Background(), auth.Principal{
-		Subject:"user-1", Email:"owner@example.com", EmailVerified:false,
+		Subject: "user-1", Email: "owner@example.com", EmailVerified: false,
 	}, "signup-key-0001", "Arima Trading", "request-1")
 	if !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("got %v, want ErrUnauthenticated", err)
@@ -49,7 +49,7 @@ func TestCreateRequiresVerifiedEmailBeforeDatabaseAccess(t *testing.T) {
 
 func TestCreateValidatesDisplayNameAndIdempotencyBeforeDatabaseAccess(t *testing.T) {
 	service := &Service{}
-	principal := auth.Principal{Subject:"user-1", Email:"owner@example.com", EmailVerified:true}
+	principal := auth.Principal{Subject: "user-1", Email: "owner@example.com", EmailVerified: true}
 	if _, err := service.Create(context.Background(), principal, "short", "Arima", "request-1"); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("short idempotency key: got %v, want ErrInvalidInput", err)
 	}

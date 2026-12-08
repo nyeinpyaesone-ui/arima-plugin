@@ -64,12 +64,19 @@ func NewWithBrowserWorkspace(readiness func(context.Context) error, customers *c
 		registerBrowserRoutes(mux, browser, tenants)
 		registerBrowserCustomerRoutes(mux, browser, customers)
 	} else {
-		mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "authentication is not configured", http.StatusServiceUnavailable) })
-		mux.HandleFunc("GET /api/v1/session", func(w http.ResponseWriter, r *http.Request) { http.Error(w, "authentication is not configured", http.StatusServiceUnavailable) })
+		mux.HandleFunc("GET /auth/login", func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "authentication is not configured", http.StatusServiceUnavailable)
+		})
+		mux.HandleFunc("GET /api/v1/session", func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "authentication is not configured", http.StatusServiceUnavailable)
+		})
 	}
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" { http.NotFound(w, r); return }
-		writeJSON(w, http.StatusOK, map[string]string{"service":"arima-erp-api","status":"running"})
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"service": "arima-erp-api", "status": "running"})
 	})
 	return securityHeaders(mux)
 }

@@ -46,7 +46,7 @@ func TestRequireBearerRejectsInvalidOrIncompletePrincipal(t *testing.T) {
 	}{
 		{name: "invalid token", principal: Principal{}, err: ErrInvalidToken},
 		{name: "missing subject", principal: Principal{TenantID: "tenant-a"}},
-			}
+	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := RequireBearer(verifierFunc(func(context.Context, string) (Principal, error) { return tc.principal, tc.err }), http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("next must not be called") }))

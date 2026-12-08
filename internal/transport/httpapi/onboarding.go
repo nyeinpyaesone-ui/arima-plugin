@@ -1,9 +1,9 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -14,7 +14,7 @@ import (
 	"github.com/nyeinpyaesone-ui/arima/internal/tenant"
 )
 
-type tenantHandler struct { service *tenant.Service }
+type tenantHandler struct{ service *tenant.Service }
 
 type createTenantRequest struct {
 	DisplayName string `json:"display_name"`
@@ -32,7 +32,7 @@ func registerBrowserRoutes(mux *http.ServeMux, browser *auth.BrowserAuth, tenant
 		}
 	})
 	mux.Handle("GET /api/v1/session", browser.RequireSession(http.HandlerFunc(currentSession)))
-	mux.Handle("POST /auth/logout", browser.RequireSession( auth.RequireCSRF(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /auth/logout", browser.RequireSession(auth.RequireCSRF(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := browser.Logout(w, r); err != nil {
 			http.Error(w, "session revocation failed", http.StatusServiceUnavailable)
 		}
@@ -43,15 +43,18 @@ func registerBrowserRoutes(mux *http.ServeMux, browser *auth.BrowserAuth, tenant
 }
 
 type sessionResponse struct {
-	Subject string `json:"subject"`
-	Email string `json:"email"`
-	EmailVerified bool `json:"email_verified"`
-	DisplayName string `json:"display_name"`
+	Subject       string `json:"subject"`
+	Email         string `json:"email"`
+	EmailVerified bool   `json:"email_verified"`
+	DisplayName   string `json:"display_name"`
 }
 
 func currentSession(w http.ResponseWriter, r *http.Request) {
 	principal, ok := auth.PrincipalFromContext(r.Context())
-	if !ok { http.Error(w, "unauthorized", http.StatusUnauthorized); return }
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	writeJSON(w, http.StatusOK, sessionResponse{
 		Subject: principal.Subject, Email: principal.Email,
 		EmailVerified: principal.EmailVerified, DisplayName: principal.DisplayName,
@@ -59,33 +62,58 @@ func currentSession(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *tenantHandler) list(w http.ResponseWriter, r *http.Request) {
-	if h.service == nil { http.Error(w, "tenant service is unavailable", http.StatusServiceUnavailable); return }
+	if h.service == nil {
+		http.Error(w, "tenant service is unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	principal, ok := auth.PrincipalFromContext(r.Context())
-	if !ok { http.Error(w, "unauthorized", http.StatusUnauthorized); return }
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	result, err := h.service.List(r.Context(), principal)
-	if err != nil { http.Error(w, "organization lookup failed", http.StatusInternalServerError); return }
+	if err != nil {
+		http.Error(w, "organization lookup failed", http.StatusInternalServerError)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": result})
 }
 
 func (h *tenantHandler) create(w http.ResponseWriter, r *http.Request) {
-	if h.service == nil { http.Error(w, "tenant service is unavailable", http.StatusServiceUnavailable); return }
+	if h.service == nil {
+		http.Error(w, "tenant service is unavailable", http.StatusServiceUnavailable)
+		return
+	}
 	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || mediaType != "application/json" { http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType); return }
+	if err != nil || mediaType != "application/json" {
+		http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
+		return
+	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	var input createTenantRequest
 	if err := decoder.Decode(&input); err != nil {
 		var maxBytesErr *http.MaxBytesError
-		if errors.As(err, &maxBytesErr) { http.Error(w, "request body too large", http.StatusRequestEntityTooLarge); return }
-		http.Error(w, "invalid organization request", http.StatusBadRequest); return
+		if errors.As(err, &maxBytesErr) {
+			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "invalid organization request", http.StatusBadRequest)
+		return
 	}
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) { http.Error(w, "request must contain one JSON object", http.StatusBadRequest); return }
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		http.Error(w, "request must contain one JSON object", http.StatusBadRequest)
+		return
+	}
 	key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	correlation := strings.TrimSpace(r.Header.Get("X-Request-ID"))
 	if correlation == "" {
 		var raw [16]byte
-		if _, err := rand.Read(raw[:]); err != nil { http.Error(w, "request initialization failed", http.StatusInternalServerError); return }
+		if _, err := rand.Read(raw[:]); err != nil {
+			http.Error(w, "request initialization failed", http.StatusInternalServerError)
+			return
+		}
 		correlation = hex.EncodeToString(raw[:])
 	}
 	if len(correlation) > 128 || !safeHeaderToken(correlation) {
@@ -93,7 +121,10 @@ func (h *tenantHandler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	principal, ok := auth.PrincipalFromContext(r.Context())
-	if !ok { http.Error(w, "unauthorized", http.StatusUnauthorized); return }
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 	result, err := h.service.Create(r.Context(), principal, key, input.DisplayName, correlation)
 	switch {
 	case errors.Is(err, tenant.ErrUnauthenticated):

@@ -27,9 +27,13 @@ func TestPostgresOrganizationProvisioningAndTenantIsolation(t *testing.T) {
 	defer cancel()
 
 	adminDB, err := sql.Open("pgx", dsn)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer adminDB.Close()
-	if err := adminDB.PingContext(ctx); err != nil { t.Fatal(err) }
+	if err := adminDB.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	// This test owns a disposable database and resets its schema for repeatable runs.
 	if _, err := adminDB.ExecContext(ctx, `DROP SCHEMA public CASCADE; CREATE SCHEMA public;`); err != nil {
@@ -44,7 +48,9 @@ func TestPostgresOrganizationProvisioningAndTenantIsolation(t *testing.T) {
 		"0006_tenant_catalog_rls.up.sql",
 	} {
 		migration, err := os.ReadFile("../../migrations/" + name)
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		if _, err := adminDB.ExecContext(ctx, string(migration)); err != nil {
 			t.Fatalf("apply %s: %v", name, err)
 		}
@@ -69,31 +75,49 @@ GRANT SELECT, INSERT ON tenants TO arima_tenant_provisioner_test;
 GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_tenant_provisioner_test;
 GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_tenant_provisioner_test;
 GRANT INSERT ON audit_events, outbox_events TO arima_tenant_provisioner_test;`)
-	if err != nil { t.Fatalf("create isolated runtime identities: %v", err) }
+	if err != nil {
+		t.Fatalf("create isolated runtime identities: %v", err)
+	}
 
 	runtimeURL, err := url.Parse(dsn)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	runtimeURL.User = url.UserPassword("arima_tenant_runtime_test", "arima_tenant_runtime_test_password")
 	runtimeDB, err := sql.Open("pgx", runtimeURL.String())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer runtimeDB.Close()
-	if err := runtimeDB.PingContext(ctx); err != nil { t.Fatal(err) }
+	if err := runtimeDB.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	provisionURL, err := url.Parse(dsn)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	provisionURL.User = url.UserPassword("arima_tenant_provisioner_test", "arima_tenant_provisioner_test_password")
 	provisionDB, err := sql.Open("pgx", provisionURL.String())
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer provisionDB.Close()
-	if err := provisionDB.PingContext(ctx); err != nil { t.Fatal(err) }
+	if err := provisionDB.PingContext(ctx); err != nil {
+		t.Fatal(err)
+	}
 
 	service, err := NewService(runtimeDB, provisionDB)
-	if err != nil { t.Fatal(err) }
-	ownerA := auth.Principal{Subject:"owner-a", Email:"owner-a@example.com", EmailVerified:true}
-	ownerB := auth.Principal{Subject:"owner-b", Email:"owner-b@example.com", EmailVerified:true}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerA := auth.Principal{Subject: "owner-a", Email: "owner-a@example.com", EmailVerified: true}
+	ownerB := auth.Principal{Subject: "owner-b", Email: "owner-b@example.com", EmailVerified: true}
 
 	orgA, err := service.Create(ctx, ownerA, "signup-owner-a-0001", "Northstar Trading", "tenant-test-a")
-	if err != nil { t.Fatalf("provision organization A: %v", err) }
+	if err != nil {
+		t.Fatalf("provision organization A: %v", err)
+	}
 	var unscopedSignupRows int
 	if err := provisionDB.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&unscopedSignupRows); err != nil {
 		t.Fatal(err)
@@ -102,11 +126,19 @@ GRANT INSERT ON audit_events, outbox_events TO arima_tenant_provisioner_test;`)
 		t.Fatalf("provisioner saw %d signup rows without a verified subject context", unscopedSignupRows)
 	}
 	subjectTx, err := provisionDB.BeginTx(ctx, nil)
-	if err != nil { t.Fatal(err) }
-	if _, err := subjectTx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", ownerA.Subject); err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := subjectTx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", ownerA.Subject); err != nil {
+		t.Fatal(err)
+	}
 	var ownerSignupRows int
-	if err := subjectTx.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&ownerSignupRows); err != nil { t.Fatal(err) }
-	if err := subjectTx.Rollback(); err != nil { t.Fatal(err) }
+	if err := subjectTx.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&ownerSignupRows); err != nil {
+		t.Fatal(err)
+	}
+	if err := subjectTx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
 	if ownerSignupRows != 1 {
 		t.Fatalf("owner subject should see one signup row, got %d", ownerSignupRows)
 	}
@@ -120,7 +152,9 @@ GRANT INSERT ON audit_events, outbox_events TO arima_tenant_provisioner_test;`)
 	}
 
 	orgB, err := service.Create(ctx, ownerB, "signup-owner-b-0001", "Bluebird Services", "tenant-test-b")
-	if err != nil { t.Fatalf("provision organization B: %v", err) }
+	if err != nil {
+		t.Fatalf("provision organization B: %v", err)
+	}
 	listA, err := service.List(ctx, ownerA)
 	if err != nil || len(listA) != 1 || listA[0].ID != orgA.ID || listA[0].Role != "owner" {
 		t.Fatalf("owner A discovered foreign organizations: %#v, err=%v", listA, err)
@@ -129,15 +163,19 @@ GRANT INSERT ON audit_events, outbox_events TO arima_tenant_provisioner_test;`)
 	if err != nil || len(listB) != 1 || listB[0].ID != orgB.ID || listB[0].Role != "owner" {
 		t.Fatalf("owner B discovered foreign organizations: %#v, err=%v", listB, err)
 	}
-	unknown, err := service.List(ctx, auth.Principal{Subject:"unrelated-user"})
+	unknown, err := service.List(ctx, auth.Principal{Subject: "unrelated-user"})
 	if err != nil || len(unknown) != 0 {
 		t.Fatalf("unrelated identity discovered organizations: %#v, err=%v", unknown, err)
 	}
 
 	repository, err := store.NewPostgres(runtimeDB)
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := repository.WithinTenant(ctx, orgA.ID, func(tx *store.TenantTx) error {
-		if err := tx.RequirePermission(ctx, ownerA.Subject, "customer.write"); err != nil { return err }
+		if err := tx.RequirePermission(ctx, ownerA.Subject, "customer.write"); err != nil {
+			return err
+		}
 		return tx.RequirePermission(ctx, ownerA.Subject, "tenant.manage")
 	}); err != nil {
 		t.Fatalf("owner A must receive the initial owner permission set: %v", err)
@@ -147,32 +185,54 @@ GRANT INSERT ON audit_events, outbox_events TO arima_tenant_provisioner_test;`)
 			t.Fatalf("owner A must not access organization B: %v", err)
 		}
 		return nil
-	}); err != nil { t.Fatal(err) }
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	// No tenant context means the restricted runtime cannot enumerate the tenant catalogue.
 	var visibleWithoutContext int
-	if err := runtimeDB.QueryRowContext(ctx, "SELECT count(*) FROM tenants").Scan(&visibleWithoutContext); err != nil { t.Fatal(err) }
-	if visibleWithoutContext != 0 { t.Fatalf("runtime role saw %d tenants without identity/tenant context", visibleWithoutContext) }
+	if err := runtimeDB.QueryRowContext(ctx, "SELECT count(*) FROM tenants").Scan(&visibleWithoutContext); err != nil {
+		t.Fatal(err)
+	}
+	if visibleWithoutContext != 0 {
+		t.Fatalf("runtime role saw %d tenants without identity/tenant context", visibleWithoutContext)
+	}
 
 	// Suspension blocks operations even while the owner's membership remains active.
-	if _, err := adminDB.ExecContext(ctx, "UPDATE tenants SET status = 'suspended' WHERE id = $1::uuid", orgA.ID); err != nil { t.Fatal(err) }
+	if _, err := adminDB.ExecContext(ctx, "UPDATE tenants SET status = 'suspended' WHERE id = $1::uuid", orgA.ID); err != nil {
+		t.Fatal(err)
+	}
 	listA, err = service.List(ctx, ownerA)
-	if err != nil || len(listA) != 0 { t.Fatalf("suspended tenant remained discoverable: %#v, err=%v", listA, err) }
+	if err != nil || len(listA) != 0 {
+		t.Fatalf("suspended tenant remained discoverable: %#v, err=%v", listA, err)
+	}
 	if err := repository.WithinTenant(ctx, orgA.ID, func(tx *store.TenantTx) error {
 		if err := tx.RequirePermission(ctx, ownerA.Subject, "customer.read"); !errors.Is(err, store.ErrPermissionDenied) {
 			t.Fatalf("suspended tenant must deny permission despite active membership: %v", err)
 		}
 		return nil
-	}); err != nil { t.Fatal(err) }
+	}); err != nil {
+		t.Fatal(err)
+	}
 
 	var runtimeBypass, provisionerBypass bool
-	if err := adminDB.QueryRowContext(ctx, "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='arima_tenant_runtime_test'").Scan(&runtimeBypass); err != nil { t.Fatal(err) }
-	if err := adminDB.QueryRowContext(ctx, "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='arima_tenant_provisioner_test'").Scan(&provisionerBypass); err != nil { t.Fatal(err) }
-	if runtimeBypass || provisionerBypass { t.Fatal("runtime and provisioner identities must not bypass RLS") }
+	if err := adminDB.QueryRowContext(ctx, "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='arima_tenant_runtime_test'").Scan(&runtimeBypass); err != nil {
+		t.Fatal(err)
+	}
+	if err := adminDB.QueryRowContext(ctx, "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='arima_tenant_provisioner_test'").Scan(&provisionerBypass); err != nil {
+		t.Fatal(err)
+	}
+	if runtimeBypass || provisionerBypass {
+		t.Fatal("runtime and provisioner identities must not bypass RLS")
+	}
 
 	var auditCount, outboxCount int
-	if err := adminDB.QueryRowContext(ctx, "SELECT count(*) FROM audit_events WHERE tenant_id = $1::uuid AND action='tenant.created'", orgB.ID).Scan(&auditCount); err != nil { t.Fatal(err) }
-	if err := adminDB.QueryRowContext(ctx, "SELECT count(*) FROM outbox_events WHERE tenant_id = $1::uuid AND event_type='tenant.created'", orgB.ID).Scan(&outboxCount); err != nil { t.Fatal(err) }
+	if err := adminDB.QueryRowContext(ctx, "SELECT count(*) FROM audit_events WHERE tenant_id = $1::uuid AND action='tenant.created'", orgB.ID).Scan(&auditCount); err != nil {
+		t.Fatal(err)
+	}
+	if err := adminDB.QueryRowContext(ctx, "SELECT count(*) FROM outbox_events WHERE tenant_id = $1::uuid AND event_type='tenant.created'", orgB.ID).Scan(&outboxCount); err != nil {
+		t.Fatal(err)
+	}
 	if auditCount != 1 || outboxCount != 1 {
 		t.Fatalf("tenant provisioning audit/outbox rows = %d/%d, want 1/1", auditCount, outboxCount)
 	}
