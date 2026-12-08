@@ -8,6 +8,7 @@
 !.env.example
 .DS_Store
 .idea/
-.vscode/
+/.vscode/
 /web/node_modules/
 /web/dist/
+/.devcontainer/.venv/

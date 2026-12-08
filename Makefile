@@ -1,4 +1,4 @@
-.PHONY: test vet fmt-check build run check web-check dev-config dev-up dev-worker dev-logs dev-migrate dev-down
+.PHONY: test vet fmt-check build run check web-check dev-config dev-up dev-worker dev-logs dev-migrate dev-down hooks-install hooks-run
 
 test:
 	go test ./...
@@ -20,6 +20,13 @@ check: fmt-check vet test build
 
 web-check:
 	cd web && npm ci --no-audit --no-fund && npm run build
+
+hooks-install:
+	@command -v pre-commit >/dev/null 2>&1 || (echo "Install pre-commit first: https://pre-commit.com/" >&2; exit 1)
+	pre-commit install --hook-type pre-commit --hook-type pre-push --install-hooks
+
+hooks-run:
+	pre-commit run --all-files
 
 # Local Docker Compose workflow. This creates only an ignored local .env file.
 dev-config:
