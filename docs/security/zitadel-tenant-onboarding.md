@@ -25,8 +25,8 @@ Set these values in the API secret manager:
 - `ARIMA_OIDC_CLIENT_ID`: web application client ID (public identifier, not a secret).
 - `ARIMA_OIDC_CLIENT_SECRET`: confidential client secret.
 - `ARIMA_OIDC_REDIRECT_URL`: exact callback URL.
-- `ARIMA_SESSION_SECRET`: at least 32 random bytes, managed as a secret.
 - `ARIMA_PROVISIONING_DATABASE_URL`: dedicated restricted provisioning database identity; never reuse the migration superuser.
+- `ARIMA_OIDC_CLIENT_ID`, `ARIMA_OIDC_CLIENT_SECRET`, `ARIMA_OIDC_REDIRECT_URL`: confidential web-app configuration.
 
 The generic API verifier currently validates JWT signature, issuer, audience, expiry and not-before. A completed browser login should use Authorization Code + PKCE, state and nonce validation, server-side token exchange, and an HttpOnly, Secure, SameSite=Lax session cookie. Do not persist access or refresh tokens in localStorage. Callback, logout, session rotation, CSRF protection and cookie domain settings must be verified against the real deployment origin before production.
 
