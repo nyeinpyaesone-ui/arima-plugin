@@ -86,13 +86,11 @@ func main() {
 		if err != nil {
 			log.Fatalf("provisioning PostgreSQL startup check failed: %v", err)
 		}
-		if browserConfigured := strings.TrimSpace(os.Getenv("ARIMA_OIDC_ISSUER")) != ""; browserConfigured {
-			verifyCtx, verifyCancel := context.WithTimeout(context.Background(), 5*time.Second)
-			verifyErr := store.VerifyProvisionerRole(verifyCtx, provisioningDB)
-			verifyCancel()
-			if verifyErr != nil {
-				log.Fatalf("unsafe tenant provisioning database identity: %v", verifyErr)
-			}
+		verifyCtx, verifyCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		verifyErr := store.VerifyProvisionerRole(verifyCtx, provisioningDB)
+		verifyCancel()
+		if verifyErr != nil {
+			log.Fatalf("unsafe tenant provisioning database identity: %v", verifyErr)
 		}
 		provisioningCloser = provisioningDB
 	}
