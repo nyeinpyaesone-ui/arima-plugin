@@ -23,3 +23,12 @@ CREATE POLICY tenant_catalog_update ON tenants
     FOR UPDATE
     USING (id::text = current_setting('app.tenant_id', true))
     WITH CHECK (id::text = current_setting('app.tenant_id', true));
+
+-- Signup idempotency records contain subject identifiers and must remain
+-- invisible across identities, even to the restricted provisioning role.
+ALTER TABLE tenant_signup_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tenant_signup_requests FORCE ROW LEVEL SECURITY;
+CREATE POLICY signup_subject_isolation ON tenant_signup_requests
+    FOR ALL
+    USING (subject = current_setting('app.subject', true))
+    WITH CHECK (subject = current_setting('app.subject', true));
