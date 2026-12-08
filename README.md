@@ -72,7 +72,8 @@ Apply the reviewed migrations in order:
 
 1. migrations/0001_tenant_foundation.up.sql
 2. migrations/0002_outbox_leases.up.sql
-3. migrations/0003_tenant_authorization.up.sql\n4. migrations/0004_tenant_onboarding.up.sql
+3. migrations/0003_tenant_authorization.up.sql
+4. migrations/0004_tenant_onboarding.up.sql
 5. migrations/0005_browser_auth_and_signup.up.sql
 6. migrations/0006_tenant_catalog_rls.up.sql
 
