@@ -94,6 +94,23 @@ GRANT INSERT ON audit_events, outbox_events TO arima_tenant_provisioner_test;`)
 
 	orgA, err := service.Create(ctx, ownerA, "signup-owner-a-0001", "Northstar Trading", "tenant-test-a")
 	if err != nil { t.Fatalf("provision organization A: %v", err) }
+	var unscopedSignupRows int
+	if err := provisionDB.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&unscopedSignupRows); err != nil {
+		t.Fatal(err)
+	}
+	if unscopedSignupRows != 0 {
+		t.Fatalf("provisioner saw %d signup rows without a verified subject context", unscopedSignupRows)
+	}
+	subjectTx, err := provisionDB.BeginTx(ctx, nil)
+	if err != nil { t.Fatal(err) }
+	if _, err := subjectTx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", ownerA.Subject); err != nil { t.Fatal(err) }
+	var ownerSignupRows int
+	if err := subjectTx.QueryRowContext(ctx, "SELECT count(*) FROM tenant_signup_requests").Scan(&ownerSignupRows); err != nil { t.Fatal(err) }
+	if err := subjectTx.Rollback(); err != nil { t.Fatal(err) }
+	if ownerSignupRows != 1 {
+		t.Fatalf("owner subject should see one signup row, got %d", ownerSignupRows)
+	}
+
 	orgAReplay, err := service.Create(ctx, ownerA, "signup-owner-a-0001", "Northstar Trading", "tenant-test-a-retry")
 	if err != nil || orgAReplay.ID != orgA.ID || orgAReplay.Role != "owner" {
 		t.Fatalf("idempotent organization replay = %#v, err=%v", orgAReplay, err)
