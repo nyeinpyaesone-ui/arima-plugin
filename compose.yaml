@@ -64,5 +64,16 @@ services:
       - "127.0.0.1:${ARIMA_HTTP_PORT:-8080}:8080"
     restart: unless-stopped
 
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "127.0.0.1:${ARIMA_WEB_PORT:-5173}:80"
+    restart: unless-stopped
+
 volumes:
   arima-postgres-data:
