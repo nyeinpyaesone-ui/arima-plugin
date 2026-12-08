@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"encoding/json"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"io"
 	"mime"
@@ -79,8 +81,15 @@ func (h *tenantHandler) create(w http.ResponseWriter, r *http.Request) {
 	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) { http.Error(w, "request must contain one JSON object", http.StatusBadRequest); return }
 	key := strings.TrimSpace(r.Header.Get("Idempotency-Key"))
 	correlation := strings.TrimSpace(r.Header.Get("X-Request-ID"))
-	if correlation == "" { correlation = "tenant-onboarding" }
-	if len(correlation) > 128 { http.Error(w, "invalid request ID", http.StatusBadRequest); return }
+	if correlation == "" {
+		var raw [16]byte
+		if _, err := rand.Read(raw[:]); err != nil { http.Error(w, "request initialization failed", http.StatusInternalServerError); return }
+		correlation = hex.EncodeToString(raw[:])
+	}
+	if len(correlation) > 128 || !safeHeaderToken(correlation) {
+		http.Error(w, "invalid request ID", http.StatusBadRequest)
+		return
+	}
 	principal, ok := auth.PrincipalFromContext(r.Context())
 	if !ok { http.Error(w, "unauthorized", http.StatusUnauthorized); return }
 	result, err := h.service.Create(r.Context(), principal, key, input.DisplayName, correlation)
