@@ -10,11 +10,12 @@ Migrations are controlled deployment steps. The API never mutates the database s
 4. `0004_tenant_onboarding.up.sql` adds organization display name/lifecycle metadata and permits an authenticated subject to discover only its own memberships.
 5. `0005_browser_auth_and_signup.up.sql` adds one-time OIDC state/PKCE storage, hashed browser sessions and signup idempotency.
 6. `0006_tenant_catalog_rls.up.sql` applies forced RLS to the tenant catalogue; membership discovery remains subject-scoped and the outbox worker sees tenant IDs only.
+7. `0007_signup_idempotency_rls.up.sql` applies forced RLS to signup idempotency records, scoped to the verified OIDC subject.
 
 Apply in order to a disposable/test database, then a reviewed staging environment, before production:
 
 ```sh
-for migration in migrations/000[1-6]_*.up.sql; do
+for migration in migrations/000[1-7]_*.up.sql; do
   psql "$ARIMA_MIGRATION_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
 done
 ```
