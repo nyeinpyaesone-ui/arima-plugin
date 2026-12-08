@@ -1,4 +1,4 @@
-.PHONY: test vet fmt-check build run check dev-config dev-up dev-worker dev-logs dev-migrate dev-down
+.PHONY: test vet fmt-check build run check web-check dev-config dev-up dev-worker dev-logs dev-migrate dev-down
 
 test:
 	go test ./...
@@ -18,13 +18,16 @@ run:
 
 check: fmt-check vet test build
 
+web-check:
+	cd web && npm ci --no-audit --no-fund && npm run build
+
 # Local Docker Compose workflow. This creates only an ignored local .env file.
 dev-config:
 	@test -f .env || cp configs/arima.env.example .env
 	docker compose config --quiet
 
 dev-up: dev-config
-	docker compose up --build -d api
+	docker compose up --build -d web
 
 dev-worker: dev-config
 	docker compose -f compose.yaml -f compose.worker.yaml config --quiet
@@ -34,7 +37,7 @@ dev-migrate: dev-config
 	docker compose run --rm migrate
 
 dev-logs:
-	docker compose logs -f database migrate api
+	docker compose logs -f database migrate api web
 
 dev-down:
 	docker compose down --remove-orphans
