@@ -9,9 +9,14 @@ import (
 
 var ErrInvalidToken = errors.New("invalid bearer token")
 
+const TenantSelectorHeader = "X-ARIMA-Tenant"
+
 type Principal struct {
-	Subject  string
-	TenantID string
+	Subject       string
+	TenantID      string
+	Email         string
+	EmailVerified bool
+	DisplayName   string
 }
 
 type principalContextKey struct{}
@@ -25,8 +30,10 @@ type TokenVerifier interface {
 	Verify(ctx context.Context, token string) (Principal, error)
 }
 
-// RequireBearer verifies credentials through an explicitly supplied trusted verifier.
-// A nil verifier fails closed; this package intentionally does not implement JWT parsing.
+// RequireBearer authenticates the caller. X-ARIMA-Tenant is a selector only;
+// authorization remains enforced by active membership and permissions inside
+// each tenant-scoped database transaction. The selected tenant is never trusted
+// as proof of access.
 func RequireBearer(verifier TokenVerifier, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if verifier == nil {
@@ -41,10 +48,17 @@ func RequireBearer(verifier TokenVerifier, next http.Handler) http.Handler {
 			return
 		}
 		principal, err := verifier.Verify(r.Context(), token)
-		if err != nil || strings.TrimSpace(principal.Subject) == "" || strings.TrimSpace(principal.TenantID) == "" {
+		if err != nil || strings.TrimSpace(principal.Subject) == "" {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
+		}
+		if selected := strings.TrimSpace(r.Header.Get(TenantSelectorHeader)); selected != "" {
+			if strings.ContainsAny(selected, " \t\r\n") || len(selected) > 64 {
+				http.Error(w, "invalid tenant selector", http.StatusBadRequest)
+				return
+			}
+			principal.TenantID = selected
 		}
 		ctx := context.WithValue(r.Context(), principalContextKey{}, principal)
 		next.ServeHTTP(w, r.WithContext(ctx))
