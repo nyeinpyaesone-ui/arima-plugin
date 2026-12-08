@@ -8,8 +8,10 @@ This is the ordered work queue for making the current onboarding branch safe to 
 - PR: #28 (draft; do not merge yet)
 - Baseline commit: `3cc897a21748f845870c59aad07927ed3b7e711a`
 - Web CI and container build passed at the baseline.
-- Go CI failed during the local Compose smoke test: the outbox worker attempted to read `tenant_memberships`, but its database role is intentionally not granted access. The worker did not become ready within the smoke-test window.
-- This failure is a least-privilege/query-contract mismatch. Do not solve it by granting the worker membership-table access unless a reviewed security design proves that access is required.
+- Go CI failed during the local Compose smoke test with `permission denied for table tenant_memberships`.
+- Root cause found in `migrations/0006_tenant_catalog_rls.up.sql`: the `tenants` SELECT policy includes an `EXISTS` subquery against `tenant_memberships`, alongside `OR current_user = 'arima_outbox'`. PostgreSQL still requires the querying role to have privileges on relations referenced by the policy expression; the boolean OR does not remove that privilege requirement.
+- `ListTenantIDs` itself selects only `tenants.id`; `VerifyOutboxWorkerSchema` checks only `tenants`, `outbox_events` and lease metadata. The worker intentionally has no membership-table grant. The policy—not the scheduler SQL—is the likely privilege boundary defect.
+- Do not grant the worker membership-table access. Replace the shared catalogue SELECT policy with role-scoped policies: API membership-aware visibility, worker-only catalogue ID enumeration, and narrowly scoped provisioner access. Consider column-level `SELECT(id)` for the worker, and add migration-order handling because PostgreSQL requires policy target roles to exist when the migration is applied.
 
 ## Execution queue
 
@@ -40,14 +42,15 @@ This is the ordered work queue for making the current onboarding branch safe to 
 
 ### BLOCKER-01 — Repair worker tenant discovery without widening privileges
 
-- [ ] Trace `ListTenantIDs`, worker startup schema verification and the worker role grants.
-- [ ] Decide the minimal scheduler enumeration contract. Prefer enumerating active tenant IDs from `tenants` only if this is sufficient for lifecycle semantics.
+- [x] Trace `ListTenantIDs`, worker startup schema verification, migration 0006 and the worker role grants.
+- [ ] Add a forward-only migration replacing the shared `tenants` SELECT policy with role-targeted policies for `arima_api`, `arima_outbox` and `arima_provisioner`.
+- [ ] Ensure the worker policy exposes tenant IDs only; prefer column-level `SELECT(id)` and verify no membership/business table access.
+- [ ] Define and document the role-bootstrap-before-migration requirement (or another safe deployment ordering) before targeting role names in RLS policies.
 - [ ] Keep event reads/claims tenant-scoped under forced RLS.
-- [ ] Do not add `SELECT` on `tenant_memberships` to the worker role merely to make CI green.
-- [ ] Add a PostgreSQL integration assertion proving the worker can enumerate only its approved catalogue and cannot read memberships or business records.
-- [ ] Run the full Compose API + worker smoke test and verify readiness plus the exact expected database privileges.
+- [ ] Add PostgreSQL regression coverage for worker scheduler enumeration, API membership visibility and provisioner tenant-scoped access.
+- [ ] Run the full Compose API + worker smoke test and verify readiness plus exact effective privileges.
 
-**Acceptance:** Worker startup and readiness pass while the worker remains `NOSUPERUSER NOBYPASSRLS` and has no business-record or membership-table access.
+**Acceptance:** Worker startup/readiness pass with `NOSUPERUSER NOBYPASSRLS`, `SELECT(id)` only on `tenants`, no membership/business access, and API/provisioner tenant visibility unchanged.
 
 ### DEVX-03 — Documentation and quality-gate consistency
 
@@ -74,7 +77,7 @@ Keep each logical unit in its own commit:
 
 1. `chore(devcontainer): add reproducible Go and web workspace`
 2. `chore(git-hooks): add pre-commit and pre-push quality gates`
-3. `fix(outbox): align tenant scheduler query with worker grants`
+3. `fix(rls): scope tenant catalogue policies by runtime role`
 4. `docs(dev-flow): reconcile setup and verification instructions`
 
 This sequence is a plan, not a claim that all four tasks are complete. Update this checklist only with observed evidence. Push normally to the feature branch; never force-push or merge while CI is red.
