@@ -85,7 +85,7 @@ LIMIT 200`, principal.Subject)
 func (s *Service) Create(ctx context.Context, principal auth.Principal, key, displayName, correlationID string) (Organization, error) {
 	displayName = strings.TrimSpace(displayName)
 	key = strings.TrimSpace(key)
-	if strings.TrimSpace(principal.Subject) == "" || !principal.EmailVerified || strings.TrimSpace(principal.Email) == "" {
+	if strings.TrimSpace(principal.Subject) == "" || len(principal.Subject) > 255 || !principal.EmailVerified || strings.TrimSpace(principal.Email) == "" {
 		return Organization{}, ErrUnauthenticated
 	}
 	if displayName == "" || len([]rune(displayName)) > 160 || key == "" || len(key) < 8 || len(key) > 200 {
@@ -115,9 +115,6 @@ func (s *Service) Create(ctx context.Context, principal auth.Principal, key, dis
 	}
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantID); err != nil {
 		return Organization{}, fmt.Errorf("set provisioning tenant context: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", principal.Subject); err != nil {
-		return Organization{}, fmt.Errorf("set provisioning subject context: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO tenant_signup_requests (subject, idempotency_key, request_hash)
