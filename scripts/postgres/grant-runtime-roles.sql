@@ -37,6 +37,8 @@ GRANT SELECT, INSERT, UPDATE ON tenant_records, idempotency_keys TO arima_api;
 GRANT INSERT ON audit_events TO arima_api;
 GRANT SELECT, INSERT ON outbox_events TO arima_api;
 GRANT SELECT ON tenants, tenant_roles, tenant_role_permissions, tenant_memberships TO arima_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON auth_sessions TO arima_api;
+GRANT SELECT, INSERT, DELETE ON auth_login_states TO arima_api;
 
 -- Worker: enumerate tenant IDs and mutate only leased outbox rows.
 GRANT SELECT ON tenants TO arima_outbox;
