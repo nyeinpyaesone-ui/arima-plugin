@@ -84,8 +84,8 @@ jobs:
           done
 
           applied_migrations="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc 'SELECT count(*) FROM arima_schema_migrations')"
-          test "$applied_migrations" = "3"
-          restricted_roles="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT bool_and(NOT rolsuper AND NOT rolbypassrls) FROM pg_roles WHERE rolname IN ('arima_api','arima_outbox')")"
+          test "$applied_migrations" = "6"
+          restricted_roles="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT bool_and(NOT rolsuper AND NOT rolbypassrls) FROM pg_roles WHERE rolname IN ('arima_api','arima_outbox','arima_provisioner')")"
           test "$restricted_roles" = "t"
           worker_business_access="$("${compose[@]}" exec -T database psql -U postgres -d arima_dev -Atc "SELECT has_table_privilege('arima_outbox','tenant_records','SELECT')")"
           test "$worker_business_access" = "f"
