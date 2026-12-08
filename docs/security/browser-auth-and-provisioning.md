@@ -19,7 +19,7 @@
 
 ## Required secrets
 
-Configure `ARIMA_OIDC_ISSUER`, `ARIMA_OIDC_CLIENT_ID`, `ARIMA_OIDC_CLIENT_SECRET`, `ARIMA_OIDC_REDIRECT_URL`, `ARIMA_SESSION_SECRET` (32+ random bytes), `ARIMA_DATABASE_URL`, and `ARIMA_PROVISIONING_DATABASE_URL` in the server secret manager. Never expose client secret, session secret, DB URLs or provider tokens as `VITE_*` variables.
+Configure `ARIMA_OIDC_ISSUER`, `ARIMA_OIDC_CLIENT_ID`, `ARIMA_OIDC_CLIENT_SECRET`, `ARIMA_OIDC_REDIRECT_URL`, `ARIMA_DATABASE_URL`, and `ARIMA_PROVISIONING_DATABASE_URL` in the server secret manager. Never expose client secret, session secret, DB URLs or provider tokens as `VITE_*` variables.
 
 ## Production checklist
 
