@@ -45,6 +45,7 @@ func (a *PostgresAuthorizer) Authorize(ctx context.Context, principal Principal,
 SELECT EXISTS (
     SELECT 1
     FROM tenant_memberships membership
+    JOIN tenants tenant ON tenant.id = membership.tenant_id AND tenant.status = 'active'
     JOIN tenant_role_permissions role_permission
       ON role_permission.tenant_id = membership.tenant_id
      AND role_permission.role_key = membership.role_key
