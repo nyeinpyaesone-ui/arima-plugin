@@ -162,8 +162,8 @@ func VerifyProvisionerRole(ctx context.Context, db *sql.DB) error {
 	}
 	const query = `
 SELECT
-    NOT role.rolsuper
-    AND NOT role.rolbypassrls
+    NOT r.rolsuper
+    AND NOT r.rolbypassrls
     AND has_table_privilege(current_user, 'tenants', 'SELECT')
     AND has_table_privilege(current_user, 'tenants', 'INSERT')
     AND has_table_privilege(current_user, 'tenant_signup_requests', 'SELECT')
@@ -180,8 +180,8 @@ SELECT
     AND NOT has_table_privilege(current_user, 'tenant_records', 'SELECT')
     AND NOT has_table_privilege(current_user, 'tenant_records', 'INSERT')
     AND NOT has_table_privilege(current_user, 'idempotency_keys', 'SELECT')
-FROM pg_roles role
-WHERE role.rolname = current_user`
+FROM pg_roles r
+WHERE r.rolname = current_user`
 	var ready bool
 	if err := db.QueryRowContext(ctx, query).Scan(&ready); err != nil {
 		return fmt.Errorf("verify restricted tenant provisioner role: %w", err)
