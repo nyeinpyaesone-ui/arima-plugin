@@ -157,6 +157,13 @@ func (b *BrowserAuth) CompleteLogin(w http.ResponseWriter, r *http.Request) erro
 	if err := idToken.Claims(&claims); err != nil { return errors.New("OIDC identity claims are invalid") }
 	if strings.TrimSpace(idToken.Subject) == "" { return errors.New("OIDC subject is missing") }
 
+	// Rotate any pre-existing browser session so authentication cannot retain a
+	// stale session identifier across a new login.
+	if previous, cookieErr := r.Cookie(SessionCookieName); cookieErr == nil && previous.Value != "" && len(previous.Value) <= 256 {
+		if _, err := b.db.ExecContext(r.Context(), `DELETE FROM auth_sessions WHERE session_hash = $1`, tokenHash(previous.Value)); err != nil {
+			return fmt.Errorf("revoke previous browser session: %w", err)
+		}
+	}
 	sessionToken, err := randomURLToken(32)
 	if err != nil { return fmt.Errorf("generate session: %w", err) }
 	csrfToken, err := randomURLToken(32)
