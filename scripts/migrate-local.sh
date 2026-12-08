@@ -7,6 +7,7 @@ set -eu
 : "${PGDATABASE:?PGDATABASE is required}"
 : "${ARIMA_API_DB_PASSWORD:?ARIMA_API_DB_PASSWORD is required}"
 : "${ARIMA_OUTBOX_DB_PASSWORD:?ARIMA_OUTBOX_DB_PASSWORD is required}"
+: "${ARIMA_PROVISIONER_DB_PASSWORD:?ARIMA_PROVISIONER_DB_PASSWORD is required}"
 
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
 CREATE TABLE IF NOT EXISTS public.arima_schema_migrations (
@@ -60,7 +61,8 @@ fi
 echo "Applying local development runtime grants."
 psql -X -v ON_ERROR_STOP=1 \
     -v api_password="$ARIMA_API_DB_PASSWORD" \
-    -v worker_password="$ARIMA_OUTBOX_DB_PASSWORD" \
+    -v worker_password="$ARIMA_OUTBOX_DB_PASSWORD" \\
+    -v provisioner_password="$ARIMA_PROVISIONER_DB_PASSWORD" \
     -f /scripts/grant-runtime-roles.sql
 
 echo "Local migrations and least-privilege role grants completed."
