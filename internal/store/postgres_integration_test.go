@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nyeinpyaesone-ui/arima/internal/auth"
+	"github.com/nyeinpyaesone-ui/arima/internal/tenant"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
@@ -94,6 +95,58 @@ GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_membership
 	defer runtimeDB.Close()
 	if err := runtimeDB.PingContext(ctx); err != nil {
 		t.Fatal(err)
+	}
+
+	// Exercise verified organization signup, owner provisioning, subject-scoped
+	// idempotency replay and transactional permission grants under forced RLS.
+	onboarding, err := tenant.NewService(runtimeDB, runtimeDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := auth.Principal{Subject: "owner-onboarding-integration", Email: "owner@example.test", EmailVerified: true}
+	createdOrganization, err := onboarding.Create(ctx, owner, "signup-integration-key-0001", "ARIMA Owner Integration", "signup-correlation-1")
+	if err != nil {
+		t.Fatalf("create organization and initial owner: %v", err)
+	}
+	if createdOrganization.Role != "owner" || createdOrganization.Status != "active" {
+		t.Fatalf("unexpected initial owner organization: %#v", createdOrganization)
+	}
+	replayedOrganization, err := onboarding.Create(ctx, owner, "signup-integration-key-0001", "ARIMA Owner Integration", "signup-correlation-2")
+	if err != nil {
+		t.Fatalf("replay organization signup: %v", err)
+	}
+	if replayedOrganization.ID != createdOrganization.ID {
+		t.Fatalf("signup replay tenant = %s, want %s", replayedOrganization.ID, createdOrganization.ID)
+	}
+	if _, err := onboarding.Create(ctx, owner, "signup-integration-key-0001", "Different Organization", "signup-correlation-3"); !errors.Is(err, tenant.ErrIdempotencyConflict) {
+		t.Fatalf("signup key reuse with different details = %v, want idempotency conflict", err)
+	}
+	ownerOrganizations, err := onboarding.List(ctx, owner)
+	if err != nil {
+		t.Fatalf("list owner organizations: %v", err)
+	}
+	foundOwnerOrganization := false
+	for _, organization := range ownerOrganizations {
+		if organization.ID == createdOrganization.ID && organization.Role == "owner" {
+			foundOwnerOrganization = true
+		}
+	}
+	if !foundOwnerOrganization {
+		t.Fatalf("new owner organization not discoverable: %#v", ownerOrganizations)
+	}
+	onboardingRepository, err := NewPostgres(runtimeDB)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := onboardingRepository.WithinTenant(ctx, createdOrganization.ID, func(tx *TenantTx) error {
+		return tx.RequirePermission(ctx, owner.Subject, "customer.write")
+	}); err != nil {
+		t.Fatalf("initial owner must receive customer.write: %v", err)
+	}
+	if err := onboardingRepository.WithinTenant(ctx, createdOrganization.ID, func(tx *TenantTx) error {
+		return tx.RequirePermission(ctx, "unrelated-subject", "customer.write")
+	}); !errors.Is(err, ErrPermissionDenied) {
+		t.Fatalf("unrelated subject must not receive owner permission: %v", err)
 	}
 
 	// Subject-scoped organization discovery must return only active memberships.
