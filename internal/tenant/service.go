@@ -165,7 +165,7 @@ INSERT INTO tenant_roles (tenant_id, role_key, display_name)
 VALUES ($1::uuid, 'owner', 'Owner')`, tenantID); err != nil {
 		return Organization{}, fmt.Errorf("create owner role: %w", err)
 	}
-	for _, permission := range []string{"customer.read", "customer.write", "tenant.manage", "tenant.members.manage"} {
+	for _, permission := range []string{"customer.read", "customer.write", "tenant.manage", "tenant.members_manage"} {
 		if _, err := tx.ExecContext(ctx, `
 INSERT INTO tenant_role_permissions (tenant_id, role_key, permission)
 VALUES ($1::uuid, 'owner', $2)`, tenantID, permission); err != nil {
