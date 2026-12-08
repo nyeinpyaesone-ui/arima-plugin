@@ -152,3 +152,39 @@ SELECT
 	}
 	return nil
 }
+
+
+// VerifyProvisionerRole ensures the dedicated onboarding identity is non-privileged,
+// has only the DML required to create an initial owner, and cannot read business records.
+func VerifyProvisionerRole(ctx context.Context, db *sql.DB) error {
+	if db == nil {
+		return errors.New("provisioning database connection is required")
+	}
+	const query = `
+SELECT
+    NOT role.rolsuper
+    AND NOT role.rolbypassrls
+    AND has_table_privilege(current_user, 'tenants', 'SELECT')
+    AND has_table_privilege(current_user, 'tenants', 'INSERT')
+    AND has_table_privilege(current_user, 'tenant_signup_requests', 'SELECT')
+    AND has_table_privilege(current_user, 'tenant_signup_requests', 'INSERT')
+    AND has_table_privilege(current_user, 'tenant_signup_requests', 'UPDATE')
+    AND has_table_privilege(current_user, 'tenant_roles', 'INSERT')
+    AND has_table_privilege(current_user, 'tenant_role_permissions', 'INSERT')
+    AND has_table_privilege(current_user, 'tenant_memberships', 'INSERT')
+    AND has_table_privilege(current_user, 'audit_events', 'INSERT')
+    AND has_table_privilege(current_user, 'outbox_events', 'INSERT')
+    AND NOT has_table_privilege(current_user, 'tenant_records', 'SELECT')
+    AND NOT has_table_privilege(current_user, 'tenant_records', 'INSERT')
+    AND NOT has_table_privilege(current_user, 'idempotency_keys', 'SELECT')
+FROM pg_roles role
+WHERE role.rolname = current_user`
+	var ready bool
+	if err := db.QueryRowContext(ctx, query).Scan(&ready); err != nil {
+		return fmt.Errorf("verify restricted tenant provisioner role: %w", err)
+	}
+	if !ready {
+		return errors.New("provisioning database identity is missing required grants, has elevated privileges, or can access tenant business records")
+	}
+	return nil
+}
