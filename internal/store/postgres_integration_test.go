@@ -83,7 +83,7 @@ GRANT SELECT, INSERT, UPDATE ON tenant_records, audit_events, idempotency_keys, 
 GRANT SELECT, INSERT ON tenants TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;
 GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;
-GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;`)
+`)
 	if err != nil {
 		t.Fatalf("create restricted runtime test role: %v", err)
 	}
