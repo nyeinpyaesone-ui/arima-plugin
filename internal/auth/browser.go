@@ -21,6 +21,7 @@ import (
 const (
 	SessionCookieName = "arima_session"
 	CSRFCookieName    = "arima_csrf"
+	OIDCStateCookieName = "arima_oidc_state"
 	CSRFHeaderName    = "X-CSRF-Token"
 )
 
@@ -104,6 +105,7 @@ func (b *BrowserAuth) BeginLogin(w http.ResponseWriter, r *http.Request) error {
 INSERT INTO auth_login_states (state_hash, nonce, code_verifier, expires_at)
 VALUES ($1, $2, $3, now() + interval '10 minutes')`, tokenHash(state), nonce, verifier)
 	if err != nil { return fmt.Errorf("persist OIDC login state: %w", err) }
+	http.SetCookie(w, &http.Cookie{Name: OIDCStateCookieName, Value: state, Path: "/auth/callback", MaxAge: 600, HttpOnly: true, Secure: b.secure, SameSite: http.SameSiteLaxMode})
 	http.Redirect(w, r, b.oauth.AuthCodeURL(state, oauth2.SetAuthURLParam("nonce", nonce), oauth2.S256ChallengeOption(verifier)), http.StatusFound)
 	return nil
 }
@@ -131,6 +133,11 @@ func (b *BrowserAuth) CompleteLogin(w http.ResponseWriter, r *http.Request) erro
 	if state == "" || code == "" || len(state) > 512 || len(code) > 4096 {
 		return errors.New("OIDC callback is missing required parameters")
 	}
+	stateCookie, cookieErr := r.Cookie(OIDCStateCookieName)
+	if cookieErr != nil || subtle.ConstantTimeCompare([]byte(stateCookie.Value), []byte(state)) != 1 {
+		return errors.New("OIDC state does not match the initiating browser")
+	}
+	http.SetCookie(w, &http.Cookie{Name: OIDCStateCookieName, Value: "", Path: "/auth/callback", MaxAge: -1, HttpOnly: true, Secure: b.secure, SameSite: http.SameSiteLaxMode})
 	login, err := b.consumeLoginState(r.Context(), state)
 	if err != nil { return err }
 	token, err := b.oauth.Exchange(r.Context(), code, oauth2.VerifierOption(login.verifier))
