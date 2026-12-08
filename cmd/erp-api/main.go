@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"log"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/nyeinpyaesone-ui/arima/internal/customer"
 	"github.com/nyeinpyaesone-ui/arima/internal/store"
 	"github.com/nyeinpyaesone-ui/arima/internal/transport/httpapi"
+	"github.com/nyeinpyaesone-ui/arima/internal/tenant"
 )
 
 func main() {
@@ -25,19 +27,14 @@ func main() {
 	}
 	production := strings.EqualFold(strings.TrimSpace(os.Getenv("ARIMA_ENV")), "production")
 
-	discoveryCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	verifier, err := auth.NewOIDCVerifierFromEnv(discoveryCtx, os.Getenv)
-	cancel()
-	if err != nil {
-		log.Fatalf("invalid OIDC authentication configuration: %v", err)
-	}
-	if production && verifier == nil {
-		log.Fatal("ARIMA_ENV=production requires ARIMA_OIDC_ISSUER and ARIMA_OIDC_AUDIENCE")
-	}
-
 	var dbCloser interface{ Close() error }
+	var provisioningCloser interface{ Close() error }
+	var db *sql.DB
+	var provisioningDB *sql.DB
 	var dbPing func(context.Context) error
 	var customerService *customer.Service
+	var browserAuth *auth.BrowserAuth
+	var tenantService *tenant.Service
 	dsn := strings.TrimSpace(os.Getenv("ARIMA_DATABASE_URL"))
 	if production && dsn == "" {
 		log.Fatal("ARIMA_ENV=production requires ARIMA_DATABASE_URL")
@@ -49,7 +46,7 @@ func main() {
 	}
 	if dsn != "" {
 		dbCtx, dbCancel := context.WithTimeout(context.Background(), 10*time.Second)
-		db, err := store.OpenPostgres(dbCtx, dsn)
+		db, err = store.OpenPostgres(dbCtx, dsn)
 		dbCancel()
 		if err != nil {
 			log.Fatalf("PostgreSQL startup check failed: %v", err)
@@ -73,8 +70,53 @@ func main() {
 			}
 		}
 	}
+	provisioningDSN := strings.TrimSpace(os.Getenv("ARIMA_PROVISIONING_DATABASE_URL"))
+	if production && provisioningDSN == "" {
+		log.Fatal("ARIMA_ENV=production requires ARIMA_PROVISIONING_DATABASE_URL")
+	}
+	if provisioningDSN != "" {
+		if production {
+			if err := store.ValidateProductionDSN(provisioningDSN); err != nil {
+				log.Fatalf("invalid production provisioning database configuration: %v", err)
+			}
+		}
+		provisionCtx, provisionCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		provisioningDB, err = store.OpenPostgres(provisionCtx, provisioningDSN)
+		provisionCancel()
+		if err != nil {
+			log.Fatalf("provisioning PostgreSQL startup check failed: %v", err)
+		}
+		provisioningCloser = provisioningDB
+	}
+
+	issuer := strings.TrimSpace(os.Getenv("ARIMA_OIDC_ISSUER"))
+	clientID := strings.TrimSpace(os.Getenv("ARIMA_OIDC_CLIENT_ID"))
+	clientSecret := strings.TrimSpace(os.Getenv("ARIMA_OIDC_CLIENT_SECRET"))
+	redirectURL := strings.TrimSpace(os.Getenv("ARIMA_OIDC_REDIRECT_URL"))
+	browserConfigured := issuer != "" || clientID != "" || clientSecret != "" || redirectURL != ""
+	if production && !browserConfigured {
+		log.Fatal("ARIMA_ENV=production requires ZITADEL browser OIDC configuration")
+	}
+	if browserConfigured {
+		if issuer == "" || clientID == "" || clientSecret == "" || redirectURL == "" || db == nil || provisioningDB == nil {
+			log.Fatal("browser OIDC requires issuer, client ID, client secret, redirect URL, runtime DB and restricted provisioning DB")
+		}
+		authCtx, authCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		browserAuth, err = auth.NewBrowserAuth(authCtx, db, issuer, clientID, clientSecret, redirectURL, production)
+		authCancel()
+		if err != nil {
+			log.Fatalf("initialize browser OIDC: %v", err)
+		}
+		tenantService, err = tenant.NewService(db, provisioningDB)
+		if err != nil {
+			log.Fatalf("initialize tenant provisioning: %v", err)
+		}
+	}
 	if dbCloser != nil {
 		defer dbCloser.Close()
+	}
+	if provisioningCloser != nil {
+		defer provisioningCloser.Close()
 	}
 
 	readiness := func(ctx context.Context) error {
@@ -89,7 +131,7 @@ func main() {
 
 	server := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.NewWithCustomerService(verifier, readiness, customerService),
+		Handler:           httpapi.NewWithBrowserWorkspace(readiness, customerService, browserAuth, tenantService),
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
