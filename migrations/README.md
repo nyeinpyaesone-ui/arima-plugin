@@ -7,6 +7,8 @@ Migrations are controlled deployment steps. The API never mutates the database s
 1. `0001_tenant_foundation.up.sql` creates tenants, tenant-scoped records, forced PostgreSQL RLS, audit events, idempotency keys and the transactional outbox.
 2. `0002_outbox_leases.up.sql` adds worker lease ownership and expiry metadata so abandoned deliveries can be safely reclaimed.
 3. `0003_tenant_authorization.up.sql` adds tenant-scoped roles, permissions and active/suspended/revoked memberships, all protected by forced RLS.\n4. `0004_tenant_onboarding.up.sql` adds organization display name/lifecycle metadata and permits an authenticated subject to discover only its own memberships.
+5. `0005_browser_auth_and_signup.up.sql` adds one-time OIDC state/PKCE storage, hashed browser sessions and signup idempotency.
+6. `0006_tenant_catalog_rls.up.sql` applies forced RLS to the tenant catalogue; membership discovery remains subject-scoped and the outbox worker sees tenant IDs only.
 
 Apply in order to a disposable/test database, then a reviewed staging environment, before production:
 
