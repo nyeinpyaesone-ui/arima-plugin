@@ -102,6 +102,9 @@ func (s *Service) Create(ctx context.Context, principal auth.Principal, key, dis
 	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenantID); err != nil {
 		return Organization{}, fmt.Errorf("set provisioning tenant context: %w", err)
 	}
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", principal.Subject); err != nil {
+		return Organization{}, fmt.Errorf("set provisioning subject context: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO tenant_signup_requests (subject, idempotency_key, request_hash)
 VALUES ($1, $2, $3)
