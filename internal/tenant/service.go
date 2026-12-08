@@ -57,7 +57,8 @@ SELECT t.id::text, t.slug, t.display_name, t.status, m.role_key
 FROM tenant_memberships m
 JOIN tenants t ON t.id = m.tenant_id
 WHERE m.subject = $1 AND m.status = 'active' AND t.status = 'active'
-ORDER BY t.display_name, t.id`, principal.Subject)
+ORDER BY t.display_name, t.id
+LIMIT 200`, principal.Subject)
 	if err != nil { return nil, fmt.Errorf("list organization memberships: %w", err) }
 	defer rows.Close()
 	result := make([]Organization, 0)
