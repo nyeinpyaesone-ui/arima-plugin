@@ -85,7 +85,7 @@ function App() {
         setOrganizations(result.items);
         setSelectedTenant(result.items[0]?.id ?? "");
       } catch (cause) {
-        if (active && cause instanceof Error && !cause.message.includes("401")) setError(cause.message);
+        if (active && cause instanceof Error && !cause.message.toLowerCase().includes("unauthorized")) setError(cause.message);
       } finally {
         if (active) setLoading(false);
       }
