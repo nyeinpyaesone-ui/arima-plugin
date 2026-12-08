@@ -6,6 +6,13 @@ type Organization = { id: string; slug: string; display_name: string; status: st
 type Customer = { id: string; external_id: string; name: string; email?: string; phone?: string; version: number };
 type CustomerPage = { items: Customer[]; next_cursor: string };
 
+class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -18,7 +25,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (!response.ok) {
     const message = (await response.text()).trim();
-    throw new Error(message || `Request failed (HTTP ${response.status})`);
+    throw new ApiError(message || `Request failed (HTTP ${response.status})`, response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -85,7 +92,9 @@ function App() {
         setOrganizations(result.items);
         setSelectedTenant(result.items[0]?.id ?? "");
       } catch (cause) {
-        if (active && cause instanceof Error && !cause.message.toLowerCase().includes("unauthorized")) setError(cause.message);
+        if (active && !(cause instanceof ApiError && cause.status === 401)) {
+          setError(cause instanceof Error ? cause.message : "Could not load your workspace");
+        }
       } finally {
         if (active) setLoading(false);
       }
