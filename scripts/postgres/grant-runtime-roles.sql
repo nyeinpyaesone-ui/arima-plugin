@@ -27,7 +27,7 @@ GRANT USAGE ON SCHEMA public TO arima_api, arima_outbox;
 GRANT SELECT, INSERT, UPDATE ON tenant_records, idempotency_keys TO arima_api;
 GRANT INSERT ON audit_events TO arima_api;
 GRANT SELECT, INSERT ON outbox_events TO arima_api;
-GRANT SELECT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_api;
+GRANT SELECT ON tenants, tenant_roles, tenant_role_permissions, tenant_memberships TO arima_api;
 
 -- Worker: enumerate tenant IDs and mutate only leased outbox rows.
 GRANT SELECT ON tenants TO arima_outbox;
