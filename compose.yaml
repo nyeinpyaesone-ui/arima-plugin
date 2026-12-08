@@ -71,8 +71,11 @@ services:
     depends_on:
       api:
         condition: service_started
+    environment:
+      ARIMA_API_UPSTREAM: http://api:8080
+      ARIMA_WEB_ROOT: /usr/share/nginx/html
     ports:
-      - "127.0.0.1:${ARIMA_WEB_PORT:-5173}:80"
+      - "127.0.0.1:${ARIMA_WEB_PORT:-5173}:8080"
     restart: unless-stopped
 
 volumes:
