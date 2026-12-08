@@ -238,10 +238,15 @@ func RequireCSRF(next http.Handler) http.Handler {
 	})
 }
 
-func (b *BrowserAuth) Logout(w http.ResponseWriter, r *http.Request) {
-	if cookie, err := r.Cookie(SessionCookieName); err == nil && cookie.Value != "" {
-		_, _ = b.db.ExecContext(r.Context(), `DELETE FROM auth_sessions WHERE session_hash = $1`, tokenHash(cookie.Value))
+func (b *BrowserAuth) Logout(w http.ResponseWriter, r *http.Request) error {
+	cookie, err := r.Cookie(SessionCookieName)
+	if err != nil || cookie.Value == "" {
+		return errors.New("authenticated session cookie is missing")
+	}
+	if _, err := b.db.ExecContext(r.Context(), `DELETE FROM auth_sessions WHERE session_hash = $1`, tokenHash(cookie.Value)); err != nil {
+		return fmt.Errorf("revoke browser session: %w", err)
 	}
 	b.ClearCookies(w)
 	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
