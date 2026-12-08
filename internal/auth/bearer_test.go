@@ -46,8 +46,7 @@ func TestRequireBearerRejectsInvalidOrIncompletePrincipal(t *testing.T) {
 	}{
 		{name: "invalid token", principal: Principal{}, err: ErrInvalidToken},
 		{name: "missing subject", principal: Principal{TenantID: "tenant-a"}},
-		{name: "missing tenant", principal: Principal{Subject: "user-a"}},
-	}
+			}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			handler := RequireBearer(verifierFunc(func(context.Context, string) (Principal, error) { return tc.principal, tc.err }), http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("next must not be called") }))
@@ -59,6 +58,45 @@ func TestRequireBearerRejectsInvalidOrIncompletePrincipal(t *testing.T) {
 				t.Fatalf("got %d, want %d", res.Code, http.StatusUnauthorized)
 			}
 		})
+	}
+}
+
+func TestRequireBearerAllowsIdentityWithoutTenantClaim(t *testing.T) {
+	handler := RequireBearer(verifierFunc(func(context.Context, string) (Principal, error) {
+		return Principal{Subject: "user-a"}, nil
+	}), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, ok := PrincipalFromContext(r.Context())
+		if !ok || got.Subject != "user-a" || got.TenantID != "" {
+			t.Errorf("unexpected principal: %#v", got)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer token")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("got %d, want %d", res.Code, http.StatusNoContent)
+	}
+}
+
+func TestRequireBearerUsesTenantHeaderAsSelector(t *testing.T) {
+	handler := RequireBearer(verifierFunc(func(context.Context, string) (Principal, error) {
+		return Principal{Subject: "user-a", TenantID: "old-tenant"}, nil
+	}), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got, _ := PrincipalFromContext(r.Context())
+		if got.TenantID != "selected-tenant" {
+			t.Errorf("tenant selector = %q", got.TenantID)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer token")
+	req.Header.Set(TenantSelectorHeader, "selected-tenant")
+	res := httptest.NewRecorder()
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("got %d, want %d", res.Code, http.StatusNoContent)
 	}
 }
 
