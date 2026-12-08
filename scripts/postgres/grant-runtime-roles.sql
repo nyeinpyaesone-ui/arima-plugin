@@ -48,7 +48,7 @@ GRANT SELECT, UPDATE ON outbox_events TO arima_outbox;
 GRANT SELECT, INSERT ON tenants TO arima_provisioner;
 GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_provisioner;
 GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_provisioner;
-GRANT INSERT ON audit_events TO arima_provisioner;
+GRANT INSERT ON audit_events, outbox_events TO arima_provisioner;
 
 DO $$
 BEGIN
