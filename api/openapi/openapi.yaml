@@ -37,7 +37,7 @@ paths:
     get:
       operationId: currentIdentity
       summary: Return the authenticated subject and tenant
-      description: Requires a valid OIDC JWT access token. Signature, issuer, audience, expiry and not-before are verified using provider discovery and JWKS. Returns 503 when authentication is not configured.
+      description: Requires a valid OIDC JWT access token. Signature, issuer, audience, expiry and not-before are verified using provider discovery and JWKS. Tenant membership is resolved by ARIMA; X-ARIMA-Tenant is an optional organization selector, not an authorization grant.
       responses:
         '200':
           description: Verified caller identity
