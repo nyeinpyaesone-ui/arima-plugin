@@ -18,19 +18,19 @@ const contractLinks = [
   {
     title: "OpenAPI 3.1",
     detail: "HTTP resource and action contract",
-    href: "https://github.com/nyeinpyaesone-ui/arima/blob/main/api/openapi/openapi.yaml",
+    href: "https://github.com/nyeinpyaesone-ui/arima-plugin/blob/main/api/openapi/openapi.yaml",
     marker: "REST"
   },
   {
     title: "Protobuf bridge",
     detail: "Typed ERP ↔ AI integration contract",
-    href: "https://github.com/nyeinpyaesone-ui/arima/blob/main/api/proto/arima/erp/v1/bridge.proto",
+    href: "https://github.com/nyeinpyaesone-ui/arima-plugin/blob/main/api/proto/arima/erp/v1/bridge.proto",
     marker: "gRPC"
   },
   {
     title: "Architecture decisions",
     detail: "Accepted foundation-level decisions",
-    href: "https://github.com/nyeinpyaesone-ui/arima/blob/main/docs/architecture/decisions.md",
+    href: "https://github.com/nyeinpyaesone-ui/arima-plugin/blob/main/docs/architecture/decisions.md",
     marker: "ADR"
   }
 ];
