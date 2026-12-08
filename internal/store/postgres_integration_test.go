@@ -85,12 +85,7 @@ GRANT SELECT, INSERT, UPDATE ON tenant_records, audit_events, idempotency_keys, 
 GRANT SELECT, INSERT ON tenants TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_signup_requests TO arima_runtime;
 GRANT SELECT, INSERT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;
-DO $
-BEGIN
-	IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'arima_provisioner_test') THEN
-		CREATE ROLE arima_provisioner_test LOGIN PASSWORD 'arima_provisioner_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-	END IF;
-END $;
+CREATE ROLE arima_provisioner_test LOGIN PASSWORD 'arima_provisioner_test_password' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT CONNECT ON DATABASE arima_test TO arima_provisioner_test;
 GRANT USAGE ON SCHEMA public TO arima_provisioner_test;
 GRANT SELECT, INSERT ON tenants TO arima_provisioner_test;
