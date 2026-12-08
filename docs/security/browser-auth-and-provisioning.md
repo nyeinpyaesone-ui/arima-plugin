@@ -1,0 +1,32 @@
+# Browser authentication and tenant provisioning
+
+## Runtime flow
+
+- Browser visits `GET /auth/login`; API creates single-use state, nonce and PKCE verifier in PostgreSQL, then redirects to the configured OIDC issuer.
+- ZITADEL redirects to `GET /auth/callback`; API consumes the state once, exchanges the code server-side, validates the ID token signature/issuer/audience/expiry/nonce, and creates an opaque server-side session.
+- Browser receives only an HttpOnly, Secure-in-production, SameSite=Lax session cookie. OIDC access/refresh tokens are never returned to JavaScript or persisted in localStorage.
+- `GET /api/v1/session` returns the current identity, CSRF token and tenant memberships.
+- Mutating browser requests require `X-CSRF-Token` matching the server-side session token. Session cookie is SameSite=Lax.
+- `POST /auth/logout` requires CSRF and revokes the server-side session.
+
+## Organization provisioning
+
+- Registration requires an authenticated session with a verified email claim.
+- API generates tenant UUID and unique slug server-side; browser cannot choose tenant ID, owner role or permissions.
+- A dedicated provisioning DB identity creates the tenant, owner role, role permissions, active owner membership, audit event and signup idempotency row in one transaction.
+- The API runtime DB identity is not granted tenant/role/membership INSERT privileges.
+- Tenant selection is a selector only; each customer request still checks active membership and permission under forced RLS.
+
+## Required secrets
+
+Configure `ARIMA_OIDC_ISSUER`, `ARIMA_OIDC_CLIENT_ID`, `ARIMA_OIDC_CLIENT_SECRET`, `ARIMA_OIDC_REDIRECT_URL`, `ARIMA_SESSION_SECRET` (32+ random bytes), `ARIMA_DATABASE_URL`, and `ARIMA_PROVISIONING_DATABASE_URL` in the server secret manager. Never expose client secret, session secret, DB URLs or provider tokens as `VITE_*` variables.
+
+## Production checklist
+
+- ZITADEL app is confidential, Authorization Code + PKCE S256, with exact callback and logout URLs.
+- HTTPS at the edge; secure cookie enabled; trusted reverse proxy strips untrusted forwarded headers.
+- Use separate runtime and provisioning DB credentials. Neither is superuser or BYPASSRLS.
+- Apply all migrations before deployment; verify grants with each runtime identity.
+- Add rate limiting at ingress for login, callback and signup; configure email verification and provider MFA policy.
+- Configure exact allowed frontend origin and CSP at deployment.
+- Exercise wrong issuer/audience/nonce/state, expired/consumed login state, CSRF, logout revocation, verified-email gate, signup idempotency, tenant membership and RLS isolation in staging.
