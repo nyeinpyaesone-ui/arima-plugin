@@ -63,7 +63,7 @@ func NewBrowserAuth(ctx context.Context, db *sql.DB, issuer, clientID, clientSec
 		return nil, errors.New("OIDC issuer must be an absolute HTTPS URL without user info, query or fragment")
 	}
 	callbackURL, err := url.Parse(redirectURL)
-	if err != nil || callbackURL.Hostname() == "" || (callbackURL.Scheme != "https" && !(callbackURL.Scheme == "http" && (callbackURL.Hostname() == "localhost" || callbackURL.Hostname() == "127.0.0.1"))) {
+	if err != nil || callbackURL.Hostname() == "" || callbackURL.User != nil || callbackURL.RawQuery != "" || callbackURL.Fragment != "" || callbackURL.Path != "/auth/callback" || (callbackURL.Scheme != "https" && !(callbackURL.Scheme == "http" && (callbackURL.Hostname() == "localhost" || callbackURL.Hostname() == "127.0.0.1"))) {
 		return nil, errors.New("OIDC redirect URL must use HTTPS (HTTP is allowed only for localhost development)")
 	}
 	provider, err := oidc.NewProvider(ctx, issuer)
@@ -101,6 +101,8 @@ func (b *BrowserAuth) BeginLogin(w http.ResponseWriter, r *http.Request) error {
 	if err != nil { return fmt.Errorf("generate OIDC nonce: %w", err) }
 	verifier, err := randomURLToken(32)
 	if err != nil { return fmt.Errorf("generate PKCE verifier: %w", err) }
+	_, err = b.db.ExecContext(r.Context(), `DELETE FROM auth_login_states WHERE expires_at <= now()`)
+	if err != nil { return fmt.Errorf("clean expired OIDC login state: %w", err) }
 	_, err = b.db.ExecContext(r.Context(), `
 INSERT INTO auth_login_states (state_hash, nonce, code_verifier, expires_at)
 VALUES ($1, $2, $3, now() + interval '10 minutes')`, tokenHash(state), nonce, verifier)
