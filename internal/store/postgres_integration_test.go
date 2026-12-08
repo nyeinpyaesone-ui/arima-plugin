@@ -36,7 +36,7 @@ func TestPostgresTenantIsolationAndAtomicControls(t *testing.T) {
 	if err := db.PingContext(ctx); err != nil {
 		t.Fatal(err)
 	}
-	for _, migrationName := range []string{"0001_tenant_foundation.up.sql", "0002_outbox_leases.up.sql", "0003_tenant_authorization.up.sql"} {
+	for _, migrationName := range []string{"0001_tenant_foundation.up.sql", "0002_outbox_leases.up.sql", "0003_tenant_authorization.up.sql", "0004_tenant_onboarding.up.sql", "0005_browser_auth_and_signup.up.sql", "0006_tenant_catalog_rls.up.sql"} {
 		migration, err := os.ReadFile("../../migrations/" + migrationName)
 		if err != nil {
 			t.Fatal(err)
@@ -80,7 +80,7 @@ END $$;
 GRANT CONNECT ON DATABASE arima_test TO arima_runtime;
 GRANT USAGE ON SCHEMA public TO arima_runtime;
 GRANT SELECT, INSERT, UPDATE ON tenant_records, audit_events, idempotency_keys, outbox_events TO arima_runtime;
-GRANT SELECT ON tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;`)
+GRANT SELECT ON tenants, tenant_roles, tenant_role_permissions, tenant_memberships TO arima_runtime;`)
 	if err != nil {
 		t.Fatalf("create restricted runtime test role: %v", err)
 	}
@@ -91,6 +91,30 @@ GRANT SELECT ON tenant_roles, tenant_role_permissions, tenant_memberships TO ari
 	defer runtimeDB.Close()
 	if err := runtimeDB.PingContext(ctx); err != nil {
 		t.Fatal(err)
+	}
+
+	// Subject-scoped organization discovery must return only active memberships.
+	discoveryTx, err := runtimeDB.BeginTx(ctx, nil)
+	if err != nil { t.Fatal(err) }
+	if _, err := discoveryTx.ExecContext(ctx, "SELECT set_config('app.subject', $1, true)", "user-a"); err != nil {
+		t.Fatal(err)
+	}
+	discoveryRows, err := discoveryTx.QueryContext(ctx, `
+SELECT t.id::text
+FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id
+WHERE m.subject = $1 AND m.status = 'active' AND t.status = 'active'
+ORDER BY t.id`, "user-a")
+	if err != nil { t.Fatal(err) }
+	discovered := make([]string, 0)
+	for discoveryRows.Next() {
+		var id string
+		if err := discoveryRows.Scan(&id); err != nil { t.Fatal(err) }
+		discovered = append(discovered, id)
+	}
+	if err := discoveryRows.Close(); err != nil { t.Fatal(err) }
+	if err := discoveryTx.Commit(); err != nil { t.Fatal(err) }
+	if len(discovered) != 1 || discovered[0] != "11111111-1111-4111-8111-111111111111" {
+		t.Fatalf("subject discovery leaked inactive/foreign organizations: %v", discovered)
 	}
 
 	const tenantA = "11111111-1111-4111-8111-111111111111"
