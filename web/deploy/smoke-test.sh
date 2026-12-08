@@ -80,6 +80,14 @@ curl --fail --silent http://127.0.0.1:8080/health/live \
 curl --fail --silent http://127.0.0.1:8080/health/ready \
   | grep -q '"status":"ready"'
 
+# Browser auth/API routes must be reverse-proxied even when OIDC is not configured.
+auth_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  http://127.0.0.1:8080/auth/login)"
+test "$auth_status" = "503"
+session_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+  http://127.0.0.1:8080/api/v1/session)"
+test "$session_status" = "503"
+
 unknown_status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
   http://127.0.0.1:8080/health/not-implemented)"
 test "$unknown_status" = "404"
@@ -87,4 +95,4 @@ test "$unknown_status" = "404"
 curl --fail --silent --head http://127.0.0.1:8080/ \
   | grep -qi '^Content-Security-Policy:'
 
-echo "Web/API integration smoke test passed: SPA, same-origin health proxy, 404 boundary, and security headers."
+echo "Web/API integration smoke test passed: SPA, same-origin auth/API/health proxies, 404 boundary, and security headers."
