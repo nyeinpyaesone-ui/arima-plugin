@@ -1,0 +1,100 @@
+name: Dev Container Image
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - "go.mod"
+      - "go.sum"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - "Makefile"
+      - "compose.yaml"
+      - "compose.worker.yaml"
+      - "configs/*.env.example"
+      - "scripts/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/devcontainer-image.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".devcontainer/**"
+      - "go.mod"
+      - "go.sum"
+      - "web/package.json"
+      - "web/package-lock.json"
+      - "Makefile"
+      - "compose.yaml"
+      - "compose.worker.yaml"
+      - "configs/*.env.example"
+      - "scripts/**"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/devcontainer-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devcontainer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build and verify workspace (no registry write access)
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Enable ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+
+      - name: Build and validate without publishing
+        uses: devcontainers/ci@v0.3.1900000450
+        with:
+          imageName: ghcr.io/${{ github.repository }}-devcontainer
+          imageTag: pr-${{ github.event.pull_request.number || 'manual' }}
+          platform: linux/amd64,linux/arm64
+          push: never
+          runCmd: bash .devcontainer/validate.sh
+
+  publish:
+    name: Build, verify and publish trusted main workspace
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout reviewed main source without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Enable ARM64 emulation
+        uses: docker/setup-qemu-action@v3
+
+      - name: Authenticate to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build, validate and publish immutable workspace tags
+        uses: devcontainers/ci@v0.3.1900000450
+        with:
+          imageName: ghcr.io/${{ github.repository }}-devcontainer
+          imageTag: main,sha-${{ github.sha }}
+          platform: linux/amd64,linux/arm64
+          push: always
+          runCmd: bash .devcontainer/validate.sh

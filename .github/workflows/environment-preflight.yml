@@ -1,0 +1,62 @@
+name: Environment Configuration Preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arima-staging-environment-preflight
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: Verify staging deployment-control configuration
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    steps:
+      - name: Validate required staging keys without exposing values
+        env:
+          STAGING_DEPLOY_HOOK_URL: ${{ secrets.STAGING_DEPLOY_HOOK_URL }}
+          STAGING_DEPLOY_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+          STAGING_HEALTHCHECK_URL: ${{ vars.STAGING_HEALTHCHECK_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${STAGING_DEPLOY_HOOK_URL:?Missing staging environment secret STAGING_DEPLOY_HOOK_URL}"
+          : "${STAGING_DEPLOY_TOKEN:?Missing staging environment secret STAGING_DEPLOY_TOKEN}"
+          : "${STAGING_HEALTHCHECK_URL:?Missing staging environment variable STAGING_HEALTHCHECK_URL}"
+
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          checks = {
+              "STAGING_DEPLOY_HOOK_URL": "staging deployment adapter",
+              "STAGING_HEALTHCHECK_URL": "staging aggregate readiness endpoint",
+          }
+          for key, label in checks.items():
+              value = os.environ[key]
+              parsed = urlparse(value)
+              if (
+                  parsed.scheme != "https"
+                  or not parsed.hostname
+                  or parsed.username
+                  or parsed.password
+                  or parsed.fragment
+              ):
+                  raise SystemExit(f"{key} must be an absolute HTTPS URL without userinfo or fragment")
+              print(f"{label}: configured; HTTPS syntax valid")
+
+          if not os.environ["STAGING_DEPLOY_TOKEN"].strip():
+              raise SystemExit("STAGING_DEPLOY_TOKEN must not be empty")
+          print("staging deployment token: configured; value not displayed")
+          PY
+
+      - name: Confirm no runtime credentials are expected in GitHub
+        run: |
+          echo "Database DSNs, OIDC settings and webhook credentials remain in the hosting provider's secret manager."
+          echo "This preflight does not contact the provider, deploy services, run migrations or inspect provider-side secrets."

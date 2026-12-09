@@ -31,3 +31,18 @@ Configure both or leave both unset outside production. The verified token must c
 4. Exercise key rotation and provider outage in staging before exposure.
 5. Keep the runtime database role non-superuser and without `BYPASSRLS`; test tenant isolation under that role.
 6. Require green GitHub Actions for the exact head commit before merging.
+
+## Interactive login and registration status
+
+The API verifies OIDC access tokens; it does not issue credentials. The current React workspace does not yet implement an interactive sign-in, sign-out, or OIDC callback flow. There is no local username/password registration endpoint and no public self-service tenant-registration endpoint.
+
+Before enabling interactive login:
+
+1. Select and register the authoritative OIDC provider application for ARIMA.
+2. Configure the exact issuer, API audience, allowed callback and post-logout URLs, and the provider's access-token claim contract.
+3. Implement Authorization Code with PKCE in the browser client; do not embed a client secret in the SPA.
+4. Validate that the provider issues ARIMA-audience access tokens containing the required subject and tenant identity claims.
+5. Provision tenant membership and roles through the trusted operator workflow. Account sign-up must not let a browser choose its tenant, role or permissions.
+6. Verify callback, refresh/expiry, logout, wrong-audience, wrong-issuer, signing-key rotation and cross-tenant denial before exposing the UI.
+
+The provider has not been selected, so issuer, audience, client registration and callback URLs are intentionally not fabricated. Keep protected routes fail-closed until this integration is completed.
