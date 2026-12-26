@@ -1,4 +1,4 @@
-.PHONY: test vet fmt-check build run check dev-config dev-up dev-worker dev-logs dev-migrate dev-down
+.PHONY: test vet fmt-check build run check dev-config dev-up dev-worker dev-logs dev-migrate dev-down devcontainer-setup devcontainer-check
 
 test:
 	go test ./...
@@ -38,3 +38,10 @@ dev-logs:
 
 dev-down:
 	docker compose down --remove-orphans
+
+# Reproducible editor/Codespaces workspace bootstrap and validation.
+devcontainer-setup:
+	bash .devcontainer/post-create.sh
+
+devcontainer-check:
+	bash .devcontainer/validate.sh

@@ -50,20 +50,22 @@ jobs:
         run: |
           sh -n scripts/migrate-local.sh
           bash -n scripts/env-preflight.sh
+          bash -n scripts/arima-setup.sh
           docker compose --env-file configs/arima.env.example config --quiet
           docker compose --env-file configs/arima.env.example --env-file configs/arima.worker.env.example -f compose.yaml -f compose.worker.yaml config --quiet
-      - name: Smoke-test local Compose API and worker
+      - name: Smoke-test local Compose API
         shell: bash
         run: |
           set -euo pipefail
-          compose=(docker compose --env-file configs/arima.env.example --env-file configs/arima.worker.env.example --project-name arima-ci -f compose.yaml -f compose.worker.yaml)
+          # Keep the worker opt-in: never start it with the placeholder receiver fixture.
+          compose=(docker compose --env-file configs/arima.env.example --project-name arima-ci -f compose.yaml)
           cleanup() {
             "${compose[@]}" down --volumes --remove-orphans
           }
           trap cleanup EXIT
 
           if ! POSTGRES_PORT=55432 ARIMA_HTTP_PORT=18080 ARIMA_OUTBOX_HEALTH_PORT=18081 \
-            "${compose[@]}" up --build -d api outbox-worker; then
+            "${compose[@]}" up --build -d api; then
             "${compose[@]}" ps --all || true
             "${compose[@]}" logs --no-color database migrate || true
             echo "::error::Local Compose startup failed; database and migration logs are shown above."
@@ -71,8 +73,7 @@ jobs:
           fi
 
           for attempt in $(seq 1 45); do
-            if curl --fail --silent --show-error http://127.0.0.1:18080/health/ready >/dev/null &&
-              curl --fail --silent --show-error http://127.0.0.1:18081/health/ready >/dev/null; then
+            if curl --fail --silent --show-error http://127.0.0.1:18080/health/ready >/dev/null; then
               break
             fi
             if [[ "$attempt" == 45 ]]; then
